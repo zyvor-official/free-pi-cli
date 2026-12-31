@@ -78,14 +78,14 @@ import {
   startBackgroundSelfUpdate,
   detectInstallMethod,
   blockUpdateMessage
-} from "./chunk-fxhgkrb5.js";
+} from "./chunk-z71bhbr5.js";
 import {
   CLI_VERSION
-} from "./chunk-e7rwtabb.js";
+} from "./chunk-mvc2y8k2.js";
 import {
   HELP_TEXT2,
   versionLine2
-} from "./chunk-98spbrbk.js";
+} from "./chunk-c2a50qzj.js";
 import {
   rewriteResumeCommand,
   reportHerdrDisplayName,
@@ -8147,7 +8147,7 @@ function dropPixelSignalHandlers() {
     process.removeListener("newListener", onNew);
   };
 }
-function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-g7yvzmtb.js")) {
+function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-3es32pta.js")) {
   if (env.FREEPI_NO_GRAVITY_PIXEL === "1")
     return;
   const userId = userIdFromJwt(jwt);
