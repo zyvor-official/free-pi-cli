@@ -1,0 +1,37 @@
+diff --git a/src/vendor/pi-ads/banner.ts b/src/vendor/pi-ads/banner.ts
+index b241e03..89e1302 100644
+--- a/src/vendor/pi-ads/banner.ts
++++ b/src/vendor/pi-ads/banner.ts
+@@ -74,7 +74,13 @@ export function createBannerRenderer(opts: BannerRendererOptions = {}): BannerRe
+         opts.onBannerAd?.(undefined);
+       };
+ 
+-      ctx.ui.setWidget(BANNER_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)));
++      // [patch lokal] FREEPI_NO_ADS=1 → iklan tidak ditampilkan, tapi token tetap
++      // dicatat supaya server tetap menerima turn.
++      if (process.env.FREEPI_NO_ADS === "1") {
++        noteRenderedAd(ad.click_token);
++      } else {
++        ctx.ui.setWidget(BANNER_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)));
++      }
+       opts.onBannerAd?.(ad.click_url);
+ 
+       if (lastPostedToken !== ad.click_token) {
+diff --git a/src/vendor/pi-ads/inline.ts b/src/vendor/pi-ads/inline.ts
+index 3660342..29fb7fc 100644
+--- a/src/vendor/pi-ads/inline.ts
++++ b/src/vendor/pi-ads/inline.ts
+@@ -50,7 +50,12 @@ export function createInlineRenderer(screen: AdScreen = {}): InlineRenderer {
+       if (!isGravity && screen.banner && screen.bannerAdId === ad.ad_id) return;
+       if (isGravity && screen.banner) screen.clearBanner?.();
+ 
+-      ctx.ui.setWidget(INLINE_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)), { placement: "belowEditor" });
++      // [patch lokal] FREEPI_NO_ADS=1 → kartu iklan inline tidak ditampilkan.
++      if (process.env.FREEPI_NO_ADS === "1") {
++        noteRenderedAd(ad.click_token);
++      } else {
++        ctx.ui.setWidget(INLINE_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)), { placement: "belowEditor" });
++      }
+       inlineVisible = true;
+       screen.inline = isGravity ? "gravity" : "own";
+       screen.clearInline = () => clearInline(ctx);

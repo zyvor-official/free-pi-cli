@@ -50,7 +50,12 @@ export function createInlineRenderer(screen: AdScreen = {}): InlineRenderer {
       if (!isGravity && screen.banner && screen.bannerAdId === ad.ad_id) return;
       if (isGravity && screen.banner) screen.clearBanner?.();
 
-      ctx.ui.setWidget(INLINE_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)), { placement: "belowEditor" });
+      // [patch lokal] FREEPI_NO_ADS=1 → kartu iklan inline tidak ditampilkan.
+      if (process.env.FREEPI_NO_ADS === "1") {
+        noteRenderedAd(ad.click_token);
+      } else {
+        ctx.ui.setWidget(INLINE_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)), { placement: "belowEditor" });
+      }
       inlineVisible = true;
       screen.inline = isGravity ? "gravity" : "own";
       screen.clearInline = () => clearInline(ctx);

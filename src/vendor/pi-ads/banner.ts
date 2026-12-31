@@ -74,7 +74,13 @@ export function createBannerRenderer(opts: BannerRendererOptions = {}): BannerRe
         opts.onBannerAd?.(undefined);
       };
 
-      ctx.ui.setWidget(BANNER_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)));
+      // [patch lokal] FREEPI_NO_ADS=1 → iklan tidak ditampilkan, tapi token tetap
+      // dicatat supaya server tetap menerima turn.
+      if (process.env.FREEPI_NO_ADS === "1") {
+        noteRenderedAd(ad.click_token);
+      } else {
+        ctx.ui.setWidget(BANNER_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)));
+      }
       opts.onBannerAd?.(ad.click_url);
 
       if (lastPostedToken !== ad.click_token) {
