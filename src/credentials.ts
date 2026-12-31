@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { constants, type BigIntStats } from "node:fs";
-import { lstat, mkdir, open, stat, unlink } from "node:fs/promises";
+import { constants, type Stats } from "node:fs";
+import { link, lstat, mkdir, open, stat, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { atomicRename } from "./atomic-rename";
-import { publishNew, sameFile } from "./safe-file";
 
 export interface StoredCredentials {
   token: string;
@@ -24,9 +23,9 @@ export function normalizeOrigin(url: string): string | undefined {
 const errorCode = (err: unknown): string | undefined =>
   typeof err === "object" && err !== null && "code" in err ? String(err.code) : undefined;
 
-async function regularFileAt(path: string): Promise<BigIntStats | null> {
+async function regularFileAt(path: string): Promise<Stats | null> {
   try {
-    const entry = await lstat(path, { bigint: true });
+    const entry = await lstat(path);
     if (!entry.isFile()) throw new Error(`refusing non-file credentials path: ${path}`);
     return entry;
   } catch (err) {
@@ -44,15 +43,14 @@ export async function loadCredentials(credentialsPath: string): Promise<StoredCr
   try {
     const handle = await open(credentialsPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     try {
-      const opened = await handle.stat({ bigint: true });
+      const opened = await handle.stat();
       if (!opened.isFile()) throw new Error(`refusing non-file credentials path: ${credentialsPath}`);
       // Windows lacks O_NOFOLLOW. Confirm the descriptor is the same regular file
       // we observed before open and that the path is still a regular file before reading.
       if (!constants.O_NOFOLLOW) {
         const current = await regularFileAt(credentialsPath);
-        // The two path stats come from the same call, so they must agree exactly.
-        if (!current || current.dev !== entry.dev || current.ino !== entry.ino ||
-          !sameFile(opened, entry) || !sameFile(opened, current)) {
+        if (!current || opened.dev !== entry.dev || opened.ino !== entry.ino ||
+          opened.dev !== current.dev || opened.ino !== current.ino) {
           throw new Error(`credentials path changed while opening: ${credentialsPath}`);
         }
       }
@@ -145,9 +143,9 @@ export async function saveJwt(
 
     await regularFileAt(credentialsPath);
     if (opts.onlyIfMissing) {
-      // Fails if another writer published a file after our read.
+      // An atomic link fails if another writer published a file after our read.
       try {
-        await publishNew(temporaryPath, credentialsPath);
+        await link(temporaryPath, credentialsPath);
       } catch (err) {
         if (errorCode(err) === "EEXIST") throw new CredentialsChangedError();
         throw err;
@@ -230,7 +228,7 @@ async function clearLocked(
 
   // Restore a changed or unreadable file without overwriting a later sign-in.
   try {
-    await publishNew(quarantinePath, credentialsPath);
+    await link(quarantinePath, credentialsPath);
   } catch (err) {
     if (errorCode(err) === "EEXIST") {
       throw new Error(

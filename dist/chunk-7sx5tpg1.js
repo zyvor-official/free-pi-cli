@@ -2,7 +2,7 @@
 import {
   detectInstallMethod,
   brokenInstallMessage
-} from "./chunk-z71bhbr5.js";
+} from "./chunk-h4nbttz5.js";
 import"./chunk-mvc2y8k2.js";
 
 // src/install-check.ts

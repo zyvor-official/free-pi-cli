@@ -78,7 +78,7 @@ import {
   startBackgroundSelfUpdate,
   detectInstallMethod,
   blockUpdateMessage
-} from "./chunk-z71bhbr5.js";
+} from "./chunk-h4nbttz5.js";
 import {
   CLI_VERSION
 } from "./chunk-mvc2y8k2.js";
@@ -4795,38 +4795,9 @@ function writeSecretShield(configPath, value) {
 
 // src/credentials.ts
 import { randomUUID } from "node:crypto";
-import { constants as constants2 } from "node:fs";
-import { lstat as lstat3, mkdir, open as open2, stat as stat3, unlink } from "node:fs/promises";
-import { basename as basename3, dirname as dirname4, join as join4 } from "node:path";
-
-// src/safe-file.ts
 import { constants } from "node:fs";
-import { copyFile, link } from "node:fs/promises";
-var low32 = (n) => BigInt.asUintN(32, n);
-function sameFile(a, b, platform = process.platform) {
-  if (a.ino !== b.ino)
-    return false;
-  if (platform !== "win32")
-    return a.dev === b.dev;
-  if (!a.ino)
-    return a.dev === b.dev && a.dev !== 0n;
-  if (a.dev === b.dev || a.dev === 0n || b.dev === 0n)
-    return true;
-  return (low32(a.dev) === a.dev || low32(b.dev) === b.dev) && low32(a.dev) === low32(b.dev);
-}
-var LINK_REFUSED = new Set(["EACCES", "EPERM", "ENOSYS", "ENOTSUP", "EOPNOTSUPP"]);
-var publishFs = { link, copyFile };
-async function publishNew(tmp, dest) {
-  try {
-    await publishFs.link(tmp, dest);
-  } catch (err) {
-    if (!LINK_REFUSED.has(err?.code ?? ""))
-      throw err;
-    await publishFs.copyFile(tmp, dest, constants.COPYFILE_EXCL);
-  }
-}
-
-// src/credentials.ts
+import { link, lstat as lstat3, mkdir, open as open2, stat as stat3, unlink } from "node:fs/promises";
+import { basename as basename3, dirname as dirname4, join as join4 } from "node:path";
 function normalizeOrigin(url) {
   try {
     const parsed = new URL(url);
@@ -4838,7 +4809,7 @@ function normalizeOrigin(url) {
 var errorCode2 = (err) => typeof err === "object" && err !== null && ("code" in err) ? String(err.code) : undefined;
 async function regularFileAt(path) {
   try {
-    const entry = await lstat3(path, { bigint: true });
+    const entry = await lstat3(path);
     if (!entry.isFile())
       throw new Error(`refusing non-file credentials path: ${path}`);
     return entry;
@@ -4854,14 +4825,14 @@ async function loadCredentials(credentialsPath) {
     return null;
   let raw;
   try {
-    const handle = await open2(credentialsPath, constants2.O_RDONLY | (constants2.O_NOFOLLOW ?? 0) | (constants2.O_NONBLOCK ?? 0));
+    const handle = await open2(credentialsPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     try {
-      const opened = await handle.stat({ bigint: true });
+      const opened = await handle.stat();
       if (!opened.isFile())
         throw new Error(`refusing non-file credentials path: ${credentialsPath}`);
-      if (!constants2.O_NOFOLLOW) {
+      if (!constants.O_NOFOLLOW) {
         const current = await regularFileAt(credentialsPath);
-        if (!current || current.dev !== entry.dev || current.ino !== entry.ino || !sameFile(opened, entry) || !sameFile(opened, current)) {
+        if (!current || opened.dev !== entry.dev || opened.ino !== entry.ino || opened.dev !== current.dev || opened.ino !== current.ino) {
           throw new Error(`credentials path changed while opening: ${credentialsPath}`);
         }
       }
@@ -4936,7 +4907,7 @@ async function saveJwt(credentialsPath, token, opts = {}) {
     await regularFileAt(credentialsPath);
     if (opts.onlyIfMissing) {
       try {
-        await publishNew(temporaryPath, credentialsPath);
+        await link(temporaryPath, credentialsPath);
       } catch (err) {
         if (errorCode2(err) === "EEXIST")
           throw new CredentialsChangedError;
@@ -4994,7 +4965,7 @@ async function clearLocked(credentialsPath, expected, opts) {
     return await loadCredentials(credentialsPath) ? "replaced" : "cleared";
   }
   try {
-    await publishNew(quarantinePath, credentialsPath);
+    await link(quarantinePath, credentialsPath);
   } catch (err) {
     if (errorCode2(err) === "EEXIST") {
       throw new Error(`credentials changed again during logout; newer credentials remain at ${credentialsPath} and the prior record was preserved at ${quarantinePath}`);
@@ -8147,7 +8118,7 @@ function dropPixelSignalHandlers() {
     process.removeListener("newListener", onNew);
   };
 }
-function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-3es32pta.js")) {
+function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-zq2k4r5g.js")) {
   if (env.FREEPI_NO_GRAVITY_PIXEL === "1")
     return;
   const userId = userIdFromJwt(jwt);
@@ -8483,28 +8454,17 @@ function fireGravityImpression(deps, ad) {
   } catch {}
   return true;
 }
-var AD_RETRY_DELAY_MS = 500;
-async function fetchAdNext(deps, slot, trigger, ctx, prompt, noContext = false, o = {}) {
-  const pair = noContext ? AD_CONTEXT_OPT_OUT : adContextHeader(deps, ctx, prompt);
-  const headers = { ...trigger ? { "x-ad-trigger": trigger } : {}, ...pair ? { [AD_CONTEXT_HEADER]: pair } : {} };
-  const ask = () => authedFetch(deps, `/ads/next?slot=${slot}`, { headers }).catch(() => {
-    return;
-  });
-  let res = await ask();
-  if ((!res || res.status >= 500) && o.mayRetry?.()) {
-    await new Promise((r) => setTimeout(r, AD_RETRY_DELAY_MS));
-    if (o.mayRetry())
-      res = await ask();
-  }
-  if (!res?.ok) {
-    o.onFailed?.();
+async function fetchAdNext(deps, slot, trigger, ctx, prompt, noContext = false) {
+  try {
+    const pair = noContext ? AD_CONTEXT_OPT_OUT : adContextHeader(deps, ctx, prompt);
+    const headers = { ...trigger ? { "x-ad-trigger": trigger } : {}, ...pair ? { [AD_CONTEXT_HEADER]: pair } : {} };
+    const res = await authedFetch(deps, `/ads/next?slot=${slot}`, { headers });
+    if (res.status === 204 || !res.ok)
+      return;
+    return await res.json();
+  } catch {
     return;
   }
-  if (res.status === 204)
-    return;
-  return await res.json().catch(() => {
-    return;
-  });
 }
 async function postImpression(deps, adId, clickToken, impFired = false) {
   try {
@@ -8536,8 +8496,7 @@ function createBannerRenderer(opts = {}) {
   const screen = opts.screen ?? {};
   return {
     async render(deps, ctx, config, trigger, prompt, per) {
-      const mayRetry = () => trigger !== "launch" && opts.isActive?.() !== false && per?.isCurrent?.() === true;
-      const ad = await fetchAdNext(deps, "banner", trigger, ctx, prompt, per?.noContext, { mayRetry, onFailed: per?.onFailed });
+      const ad = await fetchAdNext(deps, "banner", trigger, ctx, prompt, per?.noContext);
       if (opts.isActive && !opts.isActive())
         return;
       if (per?.isCurrent && !per.isCurrent())
@@ -8774,33 +8733,6 @@ function formatRewardStatus(r, now, columns) {
   const text = truncateToWidth2(`★ REWARD MODE · ${model} · ${tail}`, Math.max(1, columns), "…");
   return process.env.NO_COLOR ? text : `${GOLD}${text}${GOLD_OFF}`;
 }
-var HEARTBEAT_GAP_MS = 2100;
-var HEARTBEAT_MAX_OWED = 50;
-function createSubagentHeartbeatExtension(deps) {
-  let owed = 0;
-  let timer;
-  const beat = () => {
-    if (timer) {
-      owed = Math.min(owed + 1, HEARTBEAT_MAX_OWED);
-      return;
-    }
-    fetchMe(deps);
-    timer = setTimeout(() => {
-      timer = undefined;
-      if (owed === 0)
-        return;
-      owed--;
-      beat();
-    }, HEARTBEAT_GAP_MS);
-    timer.unref?.();
-  };
-  return {
-    name: "free-pi-subagent-heartbeat",
-    factory(pi) {
-      pi.on("turn_end", () => beat());
-    }
-  };
-}
 async function renderMeter(deps, ctx, opts = {}) {
   const me = opts.me ?? await fetchMe(deps);
   if (opts.me && me) {
@@ -8961,13 +8893,9 @@ function createAdsExtension(opts) {
         bannerInFlight = true;
         const turn = currentTurnId();
         const isCurrent = () => currentTurnId() === turn && !(byoRun && !byoRun.escalated);
-        const onFailed = () => {
-          if (trigger === "launch")
-            launchTurnUnused = false;
-        };
         try {
-          await banner.render(deps, ctx, config, trigger, prompt, { noContext, isCurrent, onFailed });
-        } catch {} finally {
+          await banner.render(deps, ctx, config, trigger, prompt, { noContext, isCurrent });
+        } finally {
           bannerInFlight = false;
           lastBannerAt = Date.now();
         }
@@ -9012,7 +8940,7 @@ function createAdsExtension(opts) {
         opts.registerMeterRefresh?.(() => renderMeter(deps, ctx));
         await Promise.all([renderBanner(ctx, "launch", true), renderMeter(deps, ctx, { me: opts.initialMe?.() })]);
       });
-      const LAUNCH_AD_MAX_AGE_MS = 15 * 60000;
+      const LAUNCH_AD_MAX_AGE_MS = 60 * 60000;
       const isPrivateTeeModel = (model) => model?.provider === "free-pi-private" || model?.provider === "timp";
       const settleRun = () => {
         if (byoRun && !byoRun.escalated && !isPrivateTeeModel({ provider: byoRun.provider }))
@@ -13357,7 +13285,7 @@ function sanitizeLabel(s) {
 
 // src/image-card.ts
 import { spawn as spawn4 } from "node:child_process";
-import { closeSync as closeSync2, constants as constants3, fstatSync, openSync as openSync2, readSync, realpathSync as realpathSync2, statSync as statSync3 } from "node:fs";
+import { closeSync as closeSync2, constants as constants2, fstatSync, openSync as openSync2, readSync, realpathSync as realpathSync2, statSync as statSync3 } from "node:fs";
 import { basename as basename4, extname, isAbsolute as isAbsolute3, relative, resolve as resolve2 } from "node:path";
 import {
   getCapabilities as getCapabilities2,
@@ -13808,13 +13736,14 @@ function validateLocalImage(cwd, filePath, allowedRoots) {
     }
     if (!statSync3(candidate).isFile())
       return { ok: false, reason: "not_a_file" };
-    fd = openSync2(candidate, constants3.O_RDONLY | constants3.O_NONBLOCK);
+    fd = openSync2(candidate, constants2.O_RDONLY | constants2.O_NONBLOCK);
     const realPath = realpathSync2(candidate);
     if (realRoots.every((r) => isOutside(r, realPath))) {
       return { ok: false, reason: "outside_allowed_roots" };
     }
     const st = fstatSync(fd);
-    if (!sameFile(fstatSync(fd, { bigint: true }), statSync3(realPath, { bigint: true })) || !st.isFile()) {
+    const at = statSync3(realPath);
+    if (st.dev !== at.dev || st.ino !== at.ino || !st.isFile()) {
       return { ok: false, reason: "not_a_file" };
     }
     if (st.size === 0 || st.size > MAX_IMAGE_BYTES) {
@@ -14184,7 +14113,7 @@ function readLocalMediaBytes(fd, size) {
 }
 
 // src/vision-tool.ts
-import { closeSync as closeSync3, constants as constants4, fstatSync as fstatSync2, openSync as openSync3, realpathSync as realpathSync4, statSync as statSync5 } from "node:fs";
+import { closeSync as closeSync3, constants as constants3, fstatSync as fstatSync2, openSync as openSync3, realpathSync as realpathSync4, statSync as statSync5 } from "node:fs";
 import { isAbsolute as isAbsolute5, relative as relative2, resolve as resolve3, sep as sep3 } from "node:path";
 import { getCapabilities as getCapabilities3, Text as Text2 } from "@earendil-works/pi-tui";
 var VISION_TOOL_NAME = "look_at_image";
@@ -14245,12 +14174,13 @@ function load(cwd, path, fs = realFs, extraRoots = []) {
       return { ok: false, text: OUTSIDE };
     if (!fs.statSync(target).isFile())
       return { ok: false, text: `${path} is not a file.` };
-    fd = fs.openSync(target, constants4.O_RDONLY | constants4.O_NONBLOCK);
+    fd = fs.openSync(target, constants3.O_RDONLY | constants3.O_NONBLOCK);
     const real = fs.realpathSync(target);
     if (realRoots.every((r) => outside(r, real)))
       return { ok: false, text: OUTSIDE };
     const st = fs.fstatSync(fd);
-    if (!sameFile(fs.fstatSync(fd, { bigint: true }), fs.statSync(real, { bigint: true })))
+    const at = fs.statSync(real);
+    if (st.dev !== at.dev || st.ino !== at.ino)
       return { ok: false, text: OUTSIDE };
     if (!st.isFile())
       return { ok: false, text: `${path} is not a file.` };
@@ -16392,7 +16322,7 @@ function createScreenshotToolExtension(opts = {}) {
 }
 
 // src/render-3d.ts
-import { closeSync as closeSync5, constants as constants5, fstatSync as fstatSync3, openSync as openSync5, readSync as readSync4, realpathSync as realpathSync7, statSync as statSync9 } from "node:fs";
+import { closeSync as closeSync5, constants as constants4, fstatSync as fstatSync3, openSync as openSync5, readSync as readSync4, realpathSync as realpathSync7, statSync as statSync9 } from "node:fs";
 import { basename as basename7, extname as extname4, isAbsolute as isAbsolute8, relative as relative5, resolve as resolve9 } from "node:path";
 import {
   getCapabilities as getCapabilities6,
@@ -16703,12 +16633,13 @@ function loadLocalMesh(cwd, filePath) {
     }
     if (!statSync9(candidate).isFile())
       return { ok: false, reason: "not_a_file" };
-    fd = openSync5(candidate, constants5.O_RDONLY | constants5.O_NONBLOCK);
+    fd = openSync5(candidate, constants4.O_RDONLY | constants4.O_NONBLOCK);
     const realPath = realpathSync7(candidate);
     if (isOutside2(realRoot, realPath))
       return { ok: false, reason: "outside_allowed_roots" };
     const st = fstatSync3(fd);
-    if (!sameFile(fstatSync3(fd, { bigint: true }), statSync9(realPath, { bigint: true })) || !st.isFile() || st.size === 0 || st.size > MAX_3D_BYTES) {
+    const at = statSync9(realPath);
+    if (st.dev !== at.dev || st.ino !== at.ino || !st.isFile() || st.size === 0 || st.size > MAX_3D_BYTES) {
       return { ok: false, reason: "size_out_of_bounds" };
     }
     const data = Buffer.alloc(st.size);
@@ -16944,7 +16875,7 @@ function createPreview3dToolExtension() {
 // src/model3d-tool.ts
 import { spawn as spawn6 } from "node:child_process";
 import { randomBytes as randomBytes9, randomUUID as randomUUID4 } from "node:crypto";
-import { constants as constants6, existsSync as existsSync10 } from "node:fs";
+import { constants as constants5, existsSync as existsSync10 } from "node:fs";
 import { access, readFile as readFile3, realpath as realpath3, rename as rename2, rm as rm3, stat as stat4, writeFile as writeFile3 } from "node:fs/promises";
 import { createServer as createServer3 } from "node:http";
 import { basename as basename8, dirname as dirname12, join as join16, relative as relative6, resolve as resolve10, sep as sep6 } from "node:path";
@@ -17145,7 +17076,7 @@ async function saveForViewer(file, kind, follow, body) {
   const target = source ? file : `${base}${theirs ? "-freepi" : ""}${ending ?? ""}`;
   const draft = join16(dirname12(target), `.${randomUUID4()}.tmp`);
   try {
-    await access(target, constants6.W_OK).catch((error) => {
+    await access(target, constants5.W_OK).catch((error) => {
       if (error.code !== "ENOENT")
         throw error;
     });
@@ -18398,14 +18329,14 @@ function createTweetToolExtension(opts) {
 
 // src/video-tool.ts
 import { randomBytes as randomBytes11 } from "node:crypto";
-import { closeSync as closeSync7, constants as constants8, fstatSync as fstatSync5, lstatSync as lstatSync6, openSync as openSync7, realpathSync as realpathSync10, rmSync as rmSync4 } from "node:fs";
+import { closeSync as closeSync7, constants as constants7, fstatSync as fstatSync5, lstatSync as lstatSync6, openSync as openSync7, realpathSync as realpathSync10, rmSync as rmSync4 } from "node:fs";
 import { mkdir as mkdir8, open as open5 } from "node:fs/promises";
 import { isAbsolute as isAbsolute10, join as join21, relative as relative8, resolve as resolve13, sep as sep7 } from "node:path";
 import { getCapabilities as getCapabilities10, Text as Text8 } from "@earendil-works/pi-tui";
 
 // src/video-card.ts
 import { execFileSync, spawn as spawn8 } from "node:child_process";
-import { closeSync as closeSync6, constants as constants7, fstatSync as fstatSync4, openSync as openSync6, readSync as readSync5, realpathSync as realpathSync9, statSync as statSync10 } from "node:fs";
+import { closeSync as closeSync6, constants as constants6, fstatSync as fstatSync4, openSync as openSync6, readSync as readSync5, realpathSync as realpathSync9, statSync as statSync10 } from "node:fs";
 import { basename as basename9, extname as extname5, isAbsolute as isAbsolute9, relative as relative7, resolve as resolve12 } from "node:path";
 import {
   getCapabilities as getCapabilities9,
@@ -18459,13 +18390,14 @@ function validateLocalVideo(cwd, filePath, allowedRoots) {
     }
     if (!statSync10(candidate).isFile())
       return { ok: false, reason: "not_a_file" };
-    fd = openSync6(candidate, constants7.O_RDONLY | constants7.O_NONBLOCK);
+    fd = openSync6(candidate, constants6.O_RDONLY | constants6.O_NONBLOCK);
     const realPath = realpathSync9(candidate);
     if (realRoots.every((r) => isOutside3(r, realPath))) {
       return { ok: false, reason: "outside_allowed_roots" };
     }
     const st = fstatSync4(fd);
-    if (!sameFile(fstatSync4(fd, { bigint: true }), statSync10(realPath, { bigint: true })) || !st.isFile()) {
+    const at = statSync10(realPath);
+    if (st.dev !== at.dev || st.ino !== at.ino || !st.isFile()) {
       return { ok: false, reason: "not_a_file" };
     }
     if (st.size === 0 || st.size > MAX_VIDEO_BYTES) {
@@ -19231,7 +19163,7 @@ function loadImage(cwd, path, fs = realFs2) {
     const real = fs.realpathSync(target);
     if (outside2(root, real))
       return { ok: false, text: OUTSIDE2 };
-    fd = fs.openSync(real, constants8.O_RDONLY | (constants8.O_NOFOLLOW ?? 0) | (constants8.O_NONBLOCK ?? 0));
+    fd = fs.openSync(real, constants7.O_RDONLY | (constants7.O_NOFOLLOW ?? 0) | (constants7.O_NONBLOCK ?? 0));
     const st = fs.fstatSync(fd);
     if (!st.isFile())
       return { ok: false, text: `${path} is not a file.` };
@@ -19264,7 +19196,7 @@ function clipType(b, path) {
 function readClipFile(real, label, fs, extPath) {
   let fd;
   try {
-    fd = fs.openSync(real, constants8.O_RDONLY | (constants8.O_NOFOLLOW ?? 0) | (constants8.O_NONBLOCK ?? 0));
+    fd = fs.openSync(real, constants7.O_RDONLY | (constants7.O_NOFOLLOW ?? 0) | (constants7.O_NONBLOCK ?? 0));
     const st = fs.fstatSync(fd);
     if (!st.isFile())
       return { ok: false, text: `${label} is not a file.` };
@@ -20040,8 +19972,8 @@ function createBuyToolExtension(opts) {
 
 // src/agent-drive-tool.ts
 import { createHash as createHash10, randomUUID as randomUUID5 } from "node:crypto";
-import { constants as constants9 } from "node:fs";
-import { chmod, lstat as lstat4, mkdir as mkdir9, open as open7, readFile as readFile4, realpath as realpath4, stat as stat5, unlink as unlink2, writeFile as writeFile5 } from "node:fs/promises";
+import { constants as constants8 } from "node:fs";
+import { chmod, link as link2, lstat as lstat4, mkdir as mkdir9, open as open7, readFile as readFile4, realpath as realpath4, stat as stat5, unlink as unlink2, writeFile as writeFile5 } from "node:fs/promises";
 import { homedir as homedir6 } from "node:os";
 import { basename as basename10, dirname as dirname13, isAbsolute as isAbsolute11, join as join22, relative as relative9, resolve as resolve14, sep as sep8 } from "node:path";
 
@@ -21713,7 +21645,7 @@ function validState(v) {
 }
 async function readPrivate(path, maxBytes) {
   try {
-    const handle = await open7(path, constants9.O_RDONLY | (constants9.O_NOFOLLOW ?? 0) | (constants9.O_NONBLOCK ?? 0));
+    const handle = await open7(path, constants8.O_RDONLY | (constants8.O_NOFOLLOW ?? 0) | (constants8.O_NONBLOCK ?? 0));
     try {
       const st = await handle.stat();
       if (!st.isFile())
@@ -21760,14 +21692,12 @@ async function writeDriveState(path, state, onlyIfMissing = false) {
   try {
     if (onlyIfMissing) {
       try {
-        await publishNew(tmp, path);
+        await link2(tmp, path);
       } catch (e) {
         if (errorCode4(e) === "EEXIST")
           return "exists";
         throw e;
       }
-      const published = await open7(path, "r+");
-      await published.sync().finally(() => published.close());
     } else {
       const cur = await lstat4(path).catch(() => null);
       if (cur && !cur.isFile())
@@ -22028,7 +21958,7 @@ async function saveFile(o, cwd, p) {
   if (hidden(remote))
     return { ok: false, text: "/.freepi/ is reserved for Freepi's own Agent Drive files. Choose another remote_path. Nothing was saved." };
   let bytes;
-  const handle = await open7(real, constants9.O_RDONLY | (constants9.O_NOFOLLOW ?? 0) | (constants9.O_NONBLOCK ?? 0)).catch(() => null);
+  const handle = await open7(real, constants8.O_RDONLY | (constants8.O_NOFOLLOW ?? 0) | (constants8.O_NONBLOCK ?? 0)).catch(() => null);
   if (!handle)
     return { ok: false, text: `Could not read ${p.local_path}. Nothing was saved.` };
   try {
@@ -22037,8 +21967,8 @@ async function saveFile(o, cwd, p) {
       return { ok: false, text: `${p.local_path} is not a file. Nothing was saved.` };
     if (st.size > MAX_FILE_BYTES)
       return { ok: false, text: `${p.local_path} is larger than ${fmtBytes(MAX_FILE_BYTES)}. Nothing was saved.` };
-    const now = await realpath4(real).then((r) => stat5(r, { bigint: true }).then((x) => ({ r, x }))).catch(() => null);
-    if (!now || !inside5(root, now.r) || !sameFile(await handle.stat({ bigint: true }), now.x))
+    const now = await realpath4(real).then((r) => stat5(r).then((x) => ({ r, x }))).catch(() => null);
+    if (!now || !inside5(root, now.r) || now.x.ino !== st.ino || now.x.dev !== st.dev)
       return OUTSIDE;
     bytes = new Uint8Array(await handle.readFile());
     if (bytes.byteLength > MAX_FILE_BYTES)
@@ -22104,7 +22034,7 @@ async function getFile2(o, cwd, p) {
         await atomicRename(tmp, final);
       else {
         try {
-          await publishNew(tmp, final);
+          await link2(tmp, final);
         } catch (e) {
           if (errorCode4(e) === "EEXIST")
             return { ok: false, text: `${p.local_path} already exists. Pass overwrite: true to replace it. Nothing was written.` };
@@ -24396,7 +24326,7 @@ function createFusionExtension(defaultModelId, ids = resolveFusionIds([]), hasPr
 // src/byo.ts
 import { spawn as spawn11 } from "node:child_process";
 import { createHash as createHash12, randomUUID as randomUUID6 } from "node:crypto";
-import { chmod as chmod2, mkdir as mkdir10, open as open8, readFile as readFile5, unlink as unlink3, writeFile as writeFile6 } from "node:fs/promises";
+import { chmod as chmod2, link as link3, mkdir as mkdir10, open as open8, readFile as readFile5, unlink as unlink3, writeFile as writeFile6 } from "node:fs/promises";
 import { mkdirSync as mkdirSync11, readFileSync as readFileSync12, writeFileSync as writeFileSync10 } from "node:fs";
 import { dirname as dirname16, join as join26 } from "node:path";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
@@ -24520,7 +24450,7 @@ function scanCryptoSpans(text) {
 import {
   chmodSync as chmodSync3,
   closeSync as closeSync8,
-  constants as constants10,
+  constants as constants9,
   lstatSync as lstatSync7,
   mkdirSync as mkdirSync10,
   openSync as openSync8,
@@ -24561,7 +24491,7 @@ class SecretVault {
     try {
       if (isSymlink2(this.filePath))
         return;
-      const fd = openSync8(this.filePath, constants10.O_RDONLY | (typeof constants10.O_NOFOLLOW === "number" ? constants10.O_NOFOLLOW : 0));
+      const fd = openSync8(this.filePath, constants9.O_RDONLY | (typeof constants9.O_NOFOLLOW === "number" ? constants9.O_NOFOLLOW : 0));
       let raw;
       try {
         raw = readFileSync11(fd, "utf8");
@@ -25146,7 +25076,7 @@ async function withFileLock(lockPath, fn, timeoutMs = 5000) {
             return;
           });
           if (moved !== seen)
-            await publishNew(aside, lockPath).catch(() => {});
+            await link3(aside, lockPath).catch(() => {});
           await unlink3(aside).catch(() => {});
         }
         continue;
@@ -26049,8 +25979,6 @@ var NON_RETRYABLE_UNAVAILABLE_CODES = new Set([
   "image_screen_unavailable",
   "attribution_unavailable"
 ]);
-var COMPACT_AND_RETRY_CODES = new Set(["context_too_long", "context_ceiling", "payload_too_large"]);
-var STILL_TOO_LONG_NOTICE = "Freepi could not shorten this conversation enough to send it. Start a new session with /new, or send your last message again without large pasted text or files.";
 var HOURLY_LIMIT_FALLBACK = "This account hit its hourly limit; try again after it resets.";
 var CAP_LIMIT_FALLBACK = "This account reached its usage limit; try again after it resets or use /buy-credits.";
 var CONCURRENT_SESSION_FALLBACK = "Another Freepi session is already active; close it with /close-other-session or wait for it to finish.";
@@ -26236,14 +26164,7 @@ function terminalErrorText(msg, env, timeZone) {
   const fallbackCode = PAID_MODEL_REFUSAL_CODES.has(env.code) || isPaidModelRefusal(env) ? "model_requires_credits" : env.code;
   return nonRetryableErrorText(msg, friendlyText(env, timeZone), fallbackCode);
 }
-function tooLongErrorText(msg, env, timeZone) {
-  if (!COMPACT_AND_RETRY_CODES.has(env.code))
-    return;
-  const suffix = `prompt too long, HTTP ${env.status}`;
-  const friendly = friendlyText(env, timeZone);
-  return [friendly, `${friendly} (${suffix})`, suffix].find((errorMessage) => isContextOverflow({ ...msg, errorMessage }, 0));
-}
-function rewriteNonRetryableLimitMessage(msg, timeZone, compactTooLong = false) {
+function rewriteNonRetryableLimitMessage(msg, timeZone) {
   if (msg.role !== "assistant" || msg.stopReason !== "error" || typeof msg.errorMessage !== "string")
     return;
   if (!isFreePiProvider(msg.provider))
@@ -26251,7 +26172,7 @@ function rewriteNonRetryableLimitMessage(msg, timeZone, compactTooLong = false) 
   const env = envelopeOf(msg.errorMessage);
   if (env === undefined)
     return;
-  const text = terminalErrorText(msg, env, timeZone) ?? (compactTooLong ? tooLongErrorText(msg, env, timeZone) : undefined);
+  const text = terminalErrorText(msg, env, timeZone);
   if (text === undefined)
     return;
   return { ...msg, errorMessage: text, [RAW_ERROR_FIELD]: msg.errorMessage };
@@ -26267,7 +26188,6 @@ function createErrorNoticeExtension(opts = {}) {
   const offered = new Set;
   let lastTurnEntryId;
   let acceptedEntryId;
-  let refusedTooLong = false;
   const isInteractiveTerminal = (ctx) => opts.terminal === true && ctx?.mode === "tui" && ctx?.hasUI === true;
   const displayText = (env) => treatment && env.reason ? noServingReasonLine(env.reason) : friendlyText(env, timeZone);
   const nonInteractiveHintFor = (env, ctx, nowMs) => {
@@ -26453,7 +26373,7 @@ ${hint}` : friendly;
             return { message: { ...msg, errorMessage: text, [RAW_ERROR_FIELD]: msg.errorMessage } };
           }
         }
-        const nonRetryable = rewriteNonRetryableLimitMessage(msg, timeZone, true);
+        const nonRetryable = rewriteNonRetryableLimitMessage(msg, timeZone);
         if (nonRetryable) {
           const hint = env ? nonInteractiveHintFor(env, ctx) : undefined;
           if (hint) {
@@ -26492,7 +26412,6 @@ ${hint}`;
       });
       pi.on("turn_end", async (event, ctx) => {
         lastTurnEntryId = event.messageEntryId;
-        refusedTooLong = false;
         const msg = event.message;
         if (!msg)
           return;
@@ -26511,9 +26430,21 @@ ${hint}`;
           return;
         const raw = rawErrorMessage(msg);
         const env = envelopeOf(raw);
+        const overflow = isContextOverflow({ ...msg, errorMessage: typeof raw === "string" ? raw : msg.errorMessage }, 0);
+        if (opts.onPromptCapOrOverflow && (env && (env.code === "context_too_long" || env.code === "context_length_exceeded") || overflow)) {
+          const capEnv = env ?? {
+            status: 400,
+            code: "context_length_exceeded",
+            message: typeof raw === "string" ? raw : ""
+          };
+          const result = await opts.onPromptCapOrOverflow(ctx, capEnv);
+          if (result === "handled") {
+            lastAt.set(capEnv.code, now());
+            return;
+          }
+        }
         if (!env)
           return;
-        refusedTooLong = COMPACT_AND_RETRY_CODES.has(env.code) || env.code === "context_length_exceeded";
         const t = now();
         const isOnFree = Boolean(opts.freeModels?.().some((m) => m.provider === ctx.model?.provider && m.id === ctx.model?.id));
         limitTracker.record(env, isOnFree, t);
@@ -26539,15 +26470,6 @@ ${hint}`;
           return;
         await offerFreeModel(pi, env, event.messageEntryId, ctx);
         await offerPaidModel(pi, env, event.messageEntryId, ctx);
-      });
-      pi.on("session_compact_failed", (event) => {
-        if (event.aborted || !/after one compact-and-retry attempt/.test(event.errorMessage ?? ""))
-          refusedTooLong = false;
-      });
-      pi.on("agent_settled", (event, ctx) => {
-        if (refusedTooLong && !event.aborted)
-          ctx.ui.notify(STILL_TOO_LONG_NOTICE, "warning");
-        refusedTooLong = false;
       });
       if (!hasFreeFallback)
         return;
@@ -26920,6 +26842,196 @@ async function handleMidSessionUpgradeRequired(opts) {
     await ctx.shutdown?.();
   } catch {}
   return "handled";
+}
+
+// src/auto-compact-on-prompt-cap.ts
+var AUTO_COMPACT_ON_PROMPT_CAP = "auto_compact_on_prompt_cap";
+var AUTO_COMPACT_EXTENSION_NAME = "free-pi-auto-compact-on-prompt-cap";
+var AUTO_COMPACT_RETRYING_NOTICE = "Conversation was too long. Compacted once — retrying this turn.";
+var AUTO_COMPACT_FAILED_NOTICE = "Could not compact this conversation. Run /compact, or start a new session with /new.";
+function createAutoCompactState(opts) {
+  return {
+    variant: opts.variant,
+    report: opts.report,
+    used: false,
+    autoCompactsSinceInput: 0,
+    retrying: false,
+    awaitingRetryResult: false,
+    lastInputFromExtension: false
+  };
+}
+function promptCapTriggerOf(env) {
+  if (env.code === "context_too_long" && env.status === 413)
+    return "prompt_cap";
+  if (env.code === "context_too_long")
+    return "overflow";
+  if (env.code === "context_length_exceeded")
+    return "overflow";
+  if (env.status === 400 && /context.?length|maximum context|too long/i.test(env.message))
+    return "overflow";
+  return null;
+}
+function lastUserPromptText(ctx) {
+  const branch = ctx.sessionManager.getBranch();
+  for (let i = branch.length - 1;i >= 0; i--) {
+    const entry = branch[i];
+    if (entry.type !== "message" || entry.message?.role !== "user")
+      continue;
+    const content = entry.message.content;
+    if (typeof content === "string" && content.trim())
+      return content;
+    if (!Array.isArray(content))
+      continue;
+    const text = content.filter((part) => !!part && typeof part === "object" && part.type === "text" && typeof part.text === "string").map((part) => part.text).join(`
+`).trim();
+    if (text)
+      return text;
+  }
+  return;
+}
+function resetOneShot(state) {
+  state.used = false;
+  state.autoCompactsSinceInput = 0;
+  state.pending = undefined;
+  state.retrying = false;
+  state.awaitingRetryResult = false;
+  state.lastInputFromExtension = false;
+}
+function hitEvent(trigger) {
+  return trigger === "prompt_cap" ? "prompt_cap_hit" : "overflow_hit";
+}
+async function handleAutoCompactTurnError(opts) {
+  const trigger = promptCapTriggerOf(opts.envelope);
+  if (!trigger)
+    return "fallback";
+  const state = opts.state;
+  const now = opts.now ?? Date.now;
+  const maxAuto = opts.maxAutoCompactions ?? DEFAULT_MAX_AUTONOMOUS_COMPACTIONS;
+  if (state.variant === "control") {
+    state.report?.(hitEvent(trigger), { trigger });
+    return "fallback";
+  }
+  if (state.awaitingRetryResult) {
+    state.awaitingRetryResult = false;
+    state.report?.("retry_failed", { trigger });
+    return "fallback";
+  }
+  if (state.used || state.retrying || state.pending) {
+    state.report?.("skipped", { reason: state.retrying || state.pending ? "compact_in_progress" : "already_used", trigger });
+    return "fallback";
+  }
+  if (state.lastInputFromExtension) {
+    state.report?.(hitEvent(trigger), { trigger });
+    state.report?.("skipped", { reason: "extension_input", trigger });
+    return "fallback";
+  }
+  if (state.autoCompactsSinceInput >= maxAuto) {
+    state.report?.(hitEvent(trigger), { trigger });
+    state.report?.("skipped", { reason: "loop_guard", trigger });
+    return "fallback";
+  }
+  if (state.autoCompactsSinceInput >= 1) {
+    state.report?.(hitEvent(trigger), { trigger });
+    state.report?.("skipped", { reason: "already_used", trigger });
+    return "fallback";
+  }
+  const text = lastUserPromptText(opts.ctx);
+  state.report?.(hitEvent(trigger), { trigger });
+  state.used = true;
+  if (!text) {
+    state.report?.("skipped", { reason: "no_user_text", trigger });
+    if (opts.ctx.hasUI)
+      opts.ctx.ui.notify(AUTO_COMPACT_FAILED_NOTICE, "warning");
+    return "handled";
+  }
+  state.pending = { text, trigger, startedAt: now() };
+  if (opts.ctx.hasUI)
+    opts.ctx.ui.notify(AUTO_COMPACT_RETRYING_NOTICE, "info");
+  return "handled";
+}
+function createAutoCompactOnPromptCapExtension(opts) {
+  const now = opts.now ?? Date.now;
+  const maxAuto = opts.maxAutoCompactions ?? DEFAULT_MAX_AUTONOMOUS_COMPACTIONS;
+  const { state } = opts;
+  return {
+    name: AUTO_COMPACT_EXTENSION_NAME,
+    factory(pi) {
+      const flushPending = (ctx) => {
+        if (!state.pending || state.retrying)
+          return;
+        if (typeof ctx.isIdle === "function" && !ctx.isIdle())
+          return;
+        const pending = state.pending;
+        state.pending = undefined;
+        state.retrying = true;
+        state.report?.("compact_attempted", { trigger: pending.trigger });
+        ctx.compact({
+          onComplete: () => {
+            const latency_ms = Math.max(0, Math.round(now() - pending.startedAt));
+            state.report?.("compact_succeeded", { trigger: pending.trigger, latency_ms });
+            state.report?.("retry_attempted", { trigger: pending.trigger });
+            state.awaitingRetryResult = true;
+            state.retrying = false;
+            try {
+              pi.sendUserMessage(pending.text);
+            } catch {
+              state.awaitingRetryResult = false;
+              state.report?.("retry_failed", { trigger: pending.trigger });
+              if (ctx.hasUI)
+                ctx.ui.notify(AUTO_COMPACT_FAILED_NOTICE, "warning");
+            }
+          },
+          onError: (error) => {
+            state.retrying = false;
+            if (/cancel/i.test(error.message))
+              return;
+            state.report?.("compact_failed", { trigger: pending.trigger });
+            if (ctx.hasUI)
+              ctx.ui.notify(AUTO_COMPACT_FAILED_NOTICE, "warning");
+          }
+        });
+      };
+      pi.on("session_start", () => {
+        resetOneShot(state);
+      });
+      pi.on("input", (event) => {
+        if (event.source === "extension") {
+          state.lastInputFromExtension = true;
+          return;
+        }
+        resetOneShot(state);
+      });
+      pi.on("session_compact", (event) => {
+        if (event.reason === "manual")
+          return;
+        state.autoCompactsSinceInput += 1;
+      });
+      pi.on("session_compact_failed", (event) => {
+        if (event.aborted || event.reason === "manual")
+          return;
+        state.autoCompactsSinceInput += 1;
+      });
+      pi.on("session_before_compact", (event) => {
+        if (event.reason === "manual" || state.variant === "control")
+          return;
+        if (state.used)
+          return { cancel: true };
+      });
+      pi.on("agent_settled", (_event, ctx) => {
+        if (state.pending && !state.retrying)
+          setTimeout(() => flushPending(ctx), 0);
+      });
+      pi.on("turn_end", (event) => {
+        if (!state.awaitingRetryResult)
+          return;
+        const msg = event.message;
+        if (!msg || msg.stopReason === "error" || msg.stopReason === "aborted")
+          return;
+        state.awaitingRetryResult = false;
+        state.report?.("retry_succeeded");
+      });
+    }
+  };
 }
 
 // src/cost-experiment.ts
@@ -27327,7 +27439,6 @@ import {
   generateSummaryWithUsage
 } from "@earendil-works/pi-coding-agent";
 import { contentText } from "@earendil-works/pi-ai";
-var MAX_CARRIED_REQUEST_CHARS = 40000;
 var TOKEN_CAP_ERROR = /token cap/i;
 var RECOVERABLE_SUMMARY_ERROR = /token cap|incomplete|attempted to call a tool|empty summary|context.*overflow|too many tokens|maximum context length|prompt is too long|exceeds.*context/i;
 var CONTEXT_OVERFLOW_ERROR = /context.*overflow|too many tokens|maximum context length|prompt is too long|exceeds.*context/i;
@@ -27711,34 +27822,6 @@ function wrapStreamFnForCompaction(baseStreamFn, onPartial, isAggressive) {
     return wrapStream(res);
   };
 }
-var CARRIED_REQUEST_HEADING = `
-
-## Current Request
-The user's latest message before this point, in full. Answer it unless it is already answered below.
-
-`;
-var LOST_IMAGES_NOTICE = "The images in your last message were dropped to shorten this conversation. Attach them again if they are still needed.";
-function carriedRequest(branch, firstKeptEntryId) {
-  const messages = branch.map((e) => e.message ?? {});
-  const at = messages.map((m) => m.role).lastIndexOf("user");
-  if (at < 0 || at >= branch.findIndex((e) => e.id === firstKeptEntryId))
-    return;
-  if (messages.slice(at).some((m) => m.stopReason === "stop" || m.stopReason === "aborted"))
-    return;
-  const request = messages[at];
-  const text = extractMessageText(request).trim();
-  if (text.length > MAX_CARRIED_REQUEST_CHARS) {
-    throw new Error("your last message is too long to keep in a shortened conversation. Start a new session with /new, or send it in smaller parts.");
-  }
-  const lostImages = Array.isArray(request.content) && request.content.some((p) => p?.type === "image");
-  if (lostImages && !messages.slice(at).some((m) => m.stopReason === "toolUse")) {
-    throw new Error("the images in your last message cannot be kept in a shortened conversation. Start a new session with /new and attach them there.");
-  }
-  const note = lostImages ? `
-
-(The images in this message are no longer attached. If you still need to see them, ask the user to attach them again.)` : "";
-  return { section: `${CARRIED_REQUEST_HEADING}${text}${note}`, lostImages };
-}
 function installCompactionRecovery(proto = AgentSession.prototype) {
   const p = proto;
   if (p[COMPACTION_RECOVERY_PATCHED])
@@ -27756,7 +27839,7 @@ function installCompactionRecovery(proto = AgentSession.prototype) {
     };
   }
   const origRun = p._runDefaultCompaction;
-  const summarize = async function(preparation, model, customInstructions, signal, reason) {
+  p._runDefaultCompaction = async function(preparation, model, customInstructions, signal, reason) {
     let bestPartial = "";
     const recordPartial = (text) => {
       if (cleanPartialSummary(text).length > cleanPartialSummary(bestPartial).length) {
@@ -27814,8 +27897,7 @@ function installCompactionRecovery(proto = AgentSession.prototype) {
     if (env && COMPACT_LIMIT_CODES.has(env.code)) {
       throw primaryError;
     }
-    const summaryTooLong = env !== undefined && COMPACT_AND_RETRY_CODES.has(env.code);
-    if (reason === "manual" || !(summaryTooLong || isRecoverableCompactionFailure(msg))) {
+    if (reason === "manual" || !isRecoverableCompactionFailure(msg)) {
       throw new Error(formatCompactionError(msg));
     }
     const notify = (message, level = "info") => {
@@ -27831,7 +27913,7 @@ function installCompactionRecovery(proto = AgentSession.prototype) {
 `);
     const { readFiles, modifiedFiles } = fileLists(activePrep.fileOps);
     const opsSuffix = formatFileOperations(readFiles, modifiedFiles);
-    if (!summaryTooLong && !CONTEXT_OVERFLOW_ERROR.test(msg)) {
+    if (!CONTEXT_OVERFLOW_ERROR.test(msg)) {
       try {
         const tightPrep = {
           ...activePrep,
@@ -27915,14 +27997,6 @@ ${prefixRes.text.trim()}`;
     }
     notify("Session compacted by dropping older messages after summarization hit the limit.", "warning");
     return buildDeterministicCheckpoint(activePrep);
-  };
-  p._runDefaultCompaction = async function(preparation, model, customInstructions, signal, reason) {
-    const carried = reason === "overflow" ? carriedRequest(this.sessionManager?.getBranch() ?? [], preparation.firstKeptEntryId) : undefined;
-    if (carried?.lostImages)
-      this._extensionRunner?.uiContext?.notify?.(LOST_IMAGES_NOTICE, "warning");
-    const prep = carried ? { ...preparation, previousSummary: preparation.previousSummary?.split(CARRIED_REQUEST_HEADING)[0] } : preparation;
-    const result = await summarize.call(this, prep, model, customInstructions, signal, reason);
-    return carried ? { ...result, summary: result.summary + carried.section } : result;
   };
 }
 function createCompactFallbackExtension(opts = {}) {
@@ -29011,7 +29085,7 @@ ${match[2]}` : unavailable, images: event.images };
 
 // src/tool-guard.ts
 import { homedir as homedir8 } from "node:os";
-import { closeSync as closeSync9, constants as constants11, lstatSync as lstatSync8, openSync as openSync9, readdirSync as readdirSync6, readFileSync as readFileSync14, readSync as readSync6, realpathSync as realpathSync11, statSync as statSync13 } from "node:fs";
+import { closeSync as closeSync9, constants as constants10, lstatSync as lstatSync8, openSync as openSync9, readdirSync as readdirSync6, readFileSync as readFileSync14, readSync as readSync6, realpathSync as realpathSync11, statSync as statSync13 } from "node:fs";
 import { posix as posix2, win32 as win323 } from "node:path";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
@@ -29591,7 +29665,7 @@ function isRecoveryFile(abs, platform) {
   try {
     if (!statSync13(abs).isFile())
       return false;
-    fd = openSync9(abs, constants11.O_RDONLY | (constants11.O_NONBLOCK ?? 0));
+    fd = openSync9(abs, constants10.O_RDONLY | (constants10.O_NONBLOCK ?? 0));
     const buf = Buffer.alloc(4096);
     return RECOVERY_LINE.test(buf.subarray(0, readSync6(fd, buf, 0, buf.length, 0)).toString("utf8"));
   } catch {
@@ -31948,7 +32022,7 @@ var NO_LINK_LINE = "No safe sign-in link was provided.";
 function sgr2(code, text, color) {
   return color ? `\x1B[${code}m${text}\x1B[0m` : text;
 }
-function link2(url, color) {
+function link4(url, color) {
   if (!color)
     return url;
   return `\x1B]8;;${url}\x1B\\${sgr2("4;96", url, true)}\x1B]8;;\x1B\\`;
@@ -31973,11 +32047,11 @@ function urlRows(label, url, color) {
   const prefix = label ? `${label} ` : "";
   if (prefix.length + url.length > MAX_BOX_ROW)
     return [{ text: `${label || "Go to"} the link below:` }];
-  return [{ text: `${prefix}${url}`, style: () => prefix + link2(url, color) }];
+  return [{ text: `${prefix}${url}`, style: () => prefix + link4(url, color) }];
 }
 function urlBelow(label, url, color) {
   const prefix = label ? `${label} ` : "";
-  return url && prefix.length + url.length > MAX_BOX_ROW ? ["", `  ${link2(url, color)}`] : [];
+  return url && prefix.length + url.length > MAX_BOX_ROW ? ["", `  ${link4(url, color)}`] : [];
 }
 var STEPS_1_LINE = "1. Your browser opens to freepi.ai";
 var STEPS_2_LINE = "2. Sign in (GitHub recommended; Google or email work too)";
@@ -32747,7 +32821,6 @@ function createPrivateSetupComponent(deps, tui, theme, done) {
 }
 
 // src/goal-mode.ts
-import { isContextOverflow as isContextOverflow2 } from "@earendil-works/pi-ai";
 var GOAL_STATUS_KEY = "goal";
 var DEFAULT_GOAL_STEPS = 15;
 var MIN_GOAL_STEPS = 1;
@@ -33427,8 +33500,6 @@ function registerGoalMode(pi, opts = {}) {
       return;
     }
     if (msg.stopReason === "error") {
-      if (turnCounted && isContextOverflow2(msg, 0))
-        activeState.stepsUsed -= 1;
       turnCounted = false;
       lastTurnError = classifyGoalError(msg);
       return;
@@ -33535,7 +33606,7 @@ function registerGoalMode(pi, opts = {}) {
 
 // src/external-agents.ts
 import { spawn as spawn12 } from "node:child_process";
-import { accessSync, constants as constants12, readFileSync as readFileSync16, realpathSync as realpathSync13, statSync as statSync14 } from "node:fs";
+import { accessSync, constants as constants11, readFileSync as readFileSync16, realpathSync as realpathSync13, statSync as statSync14 } from "node:fs";
 import { homedir as homedir12 } from "node:os";
 import { dirname as dirname19, isAbsolute as isAbsolute12, join as join30, posix as posix3, resolve as resolve15, win32 as win324 } from "node:path";
 var DELEGATE_EXTERNAL_AGENT_TOOL = "delegate_external_agent";
@@ -33785,7 +33856,7 @@ function defaultIsExecutable(candidatePath, platform) {
     if (!statSync14(candidatePath).isFile())
       return false;
     if (platform !== "win32")
-      accessSync(candidatePath, constants12.X_OK);
+      accessSync(candidatePath, constants11.X_OK);
     return true;
   } catch {
     return false;
@@ -42943,6 +43014,20 @@ function buildRuntimeOptions(opts, sessionId, onLogin) {
       };
     }
   }
+  if (opts.autoCompactOnPromptCap && !opts.autoCompactOnPromptCap.report) {
+    const compactState = opts.autoCompactOnPromptCap;
+    compactState.report = (event, extra) => reportExperiment({
+      baseUrl: opts.baseUrl,
+      jwt: auth.getJwt(),
+      experiment: AUTO_COMPACT_ON_PROMPT_CAP,
+      event,
+      extra: {
+        ...extra?.reason ? { reason: extra.reason } : {},
+        ...extra?.trigger ? { trigger: extra.trigger } : {},
+        ...extra?.latency_ms !== undefined ? { latency_ms: extra.latency_ms } : {}
+      }
+    });
+  }
   const limitTracker = createActiveLimitTracker();
   const errorNoticeExtension = createErrorNoticeExtension({
     limitTracker,
@@ -42971,6 +43056,11 @@ function buildRuntimeOptions(opts, sessionId, onLogin) {
     openModelPicker: (ctx) => {
       ctx.ui.notify("Pick another model with /model.", "info");
     },
+    onPromptCapOrOverflow: opts.autoCompactOnPromptCap ? (ctx, env) => handleAutoCompactTurnError({
+      ctx,
+      envelope: env,
+      state: opts.autoCompactOnPromptCap
+    }) : undefined,
     extraNotice: (env) => {
       const session = opts.refillCard;
       if (!session || typeof env.remaining_credits_today !== "number")
@@ -43073,7 +43163,6 @@ function buildRuntimeOptions(opts, sessionId, onLogin) {
     headless: !(tty.stdin && tty.stdout),
     isRoomOpen: () => hiveRoom.open || remoteState.remoteTurn
   }) : undefined;
-  const subagentHeartbeat = createSubagentHeartbeatExtension({ baseUrl: opts.baseUrl, getToken: () => auth.getJwt() });
   const subagentsExtension = createSubagentsExtension({
     sessionId,
     agentDir: opts.agentDir,
@@ -43107,7 +43196,6 @@ function buildRuntimeOptions(opts, sessionId, onLogin) {
     extensionsFor: (subSessionId) => [
       { name: "free-pi-subagent-provider", factory: (pi) => registerProviders(pi, subSessionId, { "x-freepi-subagent": "1" }) },
       createTurnHeaderExtension(),
-      subagentHeartbeat,
       createToolGuardExtension({
         baseUrl: opts.baseUrl,
         getToken: () => auth.getJwt(),
@@ -43179,6 +43267,7 @@ function buildRuntimeOptions(opts, sessionId, onLogin) {
       }
     }),
     createCompactFallbackExtension({ freeModels: () => compactFreeModels(opts), limitTracker }),
+    ...opts.autoCompactOnPromptCap ? [createAutoCompactOnPromptCapExtension({ state: opts.autoCompactOnPromptCap })] : [],
     createLoopGuardExtension({
       terminal: tty.stdin && tty.stdout,
       shouldResetOnInput: (event) => !goalBridge.consumeAutonomousInput(event),
@@ -44900,6 +44989,8 @@ ${problem}
     variant: versionCheck.experiments?.[UPDATE_RESUME_ON_426]?.variant === "control" ? "control" : "treatment",
     latest: versionCheck.latest ?? updateLatest
   };
+  const autoCompactArm = versionCheck.experiments?.[AUTO_COMPACT_ON_PROMPT_CAP]?.variant;
+  const autoCompactOnPromptCap = autoCompactArm === "treatment" || autoCompactArm === "control" ? createAutoCompactState({ variant: autoCompactArm }) : undefined;
   const updateResumeAttempted = (deps.env ?? process.env)[UPDATE_RESUME_ATTEMPTED_ENV] === "1";
   if (updateResumeAttempted && session)
     reportUpdateResume(deps, jwt, "session_resumed");
@@ -45011,6 +45102,7 @@ ${problem}
       updateResume,
       noServingRecovery: versionCheck.experiments?.no_serving_recovery?.variant === "treatment",
       secretShield,
+      ...autoCompactOnPromptCap ? { autoCompactOnPromptCap } : {},
       ...prefetchVideoModels ? { videoModelsPromise: prefetchVideoModels } : {},
       ...askSource ? { askSource } : {},
       ...canPrompt && !introSkipped() ? { showSecondTaskHint: true } : {}

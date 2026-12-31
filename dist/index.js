@@ -38,14 +38,14 @@ if (argv.length === 1 && ["--version", "-v", "--help", "-h", "help"].includes(ar
   console.log(argv[0] === "--version" || argv[0] === "-v" ? versionLine() : HELP_TEXT);
   process.exit(0);
 }
-var { verifySdkInstall, formatBrokenInstallError, missingModuleDetail } = await import("./chunk-w3rxv1v3.js");
+var { verifySdkInstall, formatBrokenInstallError, missingModuleDetail } = await import("./chunk-7sx5tpg1.js");
 var installErr = verifySdkInstall();
 if (installErr) {
   console.error(installErr);
   process.exit(1);
 }
 try {
-  await import("./chunk-besf45pd.js");
+  await import("./chunk-wpv2vx1a.js");
 } catch (loadErr) {
   const detail = missingModuleDetail(loadErr);
   if (detail) {

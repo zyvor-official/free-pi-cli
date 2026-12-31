@@ -14,7 +14,7 @@ import {
   UserMessageComponent,
 } from "@earendil-works/pi-coding-agent";
 import { Spacer, visibleWidth } from "@earendil-works/pi-tui";
-import { BYO_PROVIDER_IDS, createAdsExtension, createSubagentHeartbeatExtension, createTurnHeaderExtension, isByoProvider, isFreePiRequest } from "@freepi/pi-ads";
+import { BYO_PROVIDER_IDS, createAdsExtension, createTurnHeaderExtension, isByoProvider, isFreePiRequest } from "@freepi/pi-ads";
 import { realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { adOptOutHeaders, buildDirectTimpProviderConfig, buildProviderConfig, webSearchAdHeaders, completionsBaseUrl, DEFENSE_PROVIDER_NAME, HTTP_IDLE_TIMEOUT_MS, MODEL_ID, PRIVATE_PROVIDER_NAME, PROVIDER_NAME, SAFE_TOOLS, splitCatalogModels, TIMP_PROVIDER_NAME, type CatalogModel } from "./provider";
@@ -59,6 +59,12 @@ import {
   updateResumeSkipReason,
   type UpdateResumeState,
 } from "./update-resume-on-426";
+import {
+  AUTO_COMPACT_ON_PROMPT_CAP,
+  createAutoCompactOnPromptCapExtension,
+  handleAutoCompactTurnError,
+  type AutoCompactState,
+} from "./auto-compact-on-prompt-cap";
 import { fetchExactLatestVersion } from "./update-check";
 import { blockUpdateMessage, detectInstallMethod } from "./update-message";
 import { createUpgradeNoticeExtension } from "./upgrade-notice";
@@ -239,6 +245,11 @@ export interface LaunchOptions {
   updateResume?: UpdateResumeState;
   /** Treatment of no_serving_recovery from /client-version. Missing = control. */
   noServingRecovery?: boolean;
+  /**
+   * Auto-compact once on prompt-size-cap / overflow 400. Unset = experiment off
+   * (today's path, no extra extension). Mutable report is filled in here.
+   */
+  autoCompactOnPromptCap?: AutoCompactState;
   /** Local loopback TIMP-E2EE-v2 blind-proxy handle when private TEE models are enabled. */
   timpProxy?: TimpE2eeProxyHandle;
   /** Local loopback direct trustless TIMP bridge (`timp` provider, Base USDC wallet). */
@@ -875,6 +886,21 @@ export function buildRuntimeOptions(
       };
     }
   }
+  if (opts.autoCompactOnPromptCap && !opts.autoCompactOnPromptCap.report) {
+    const compactState = opts.autoCompactOnPromptCap;
+    compactState.report = (event, extra) =>
+      reportExperiment({
+        baseUrl: opts.baseUrl,
+        jwt: auth.getJwt(),
+        experiment: AUTO_COMPACT_ON_PROMPT_CAP,
+        event,
+        extra: {
+          ...(extra?.reason ? { reason: extra.reason } : {}),
+          ...(extra?.trigger ? { trigger: extra.trigger } : {}),
+          ...(extra?.latency_ms !== undefined ? { latency_ms: extra.latency_ms } : {}),
+        },
+      });
+  }
   const limitTracker = createActiveLimitTracker();
   const errorNoticeExtension: InlineExtension = createErrorNoticeExtension({
     limitTracker,
@@ -911,6 +937,14 @@ export function buildRuntimeOptions(
     openModelPicker: (ctx) => {
       ctx.ui.notify("Pick another model with /model.", "info");
     },
+    onPromptCapOrOverflow: opts.autoCompactOnPromptCap
+      ? (ctx, env) =>
+          handleAutoCompactTurnError({
+            ctx,
+            envelope: env,
+            state: opts.autoCompactOnPromptCap!,
+          })
+      : undefined,
     extraNotice: (env) => {
       const session = opts.refillCard;
       if (!session || typeof env.remaining_credits_today !== "number") return undefined;
@@ -1048,8 +1082,6 @@ export function buildRuntimeOptions(
 
   // 2026-11-05: in-process subagents. A subagent session gets only the provider (with the subagent header),
   // a tool guard limited to its own tools, and the bash/read aliases (which also keep the hive sandbox in force).
-  // A subagent's model turns count toward the account's /me ratio on the server, so they send /me as the lead's turns do.
-  const subagentHeartbeat = createSubagentHeartbeatExtension({ baseUrl: opts.baseUrl, getToken: () => auth.getJwt() });
   const subagentsExtension: InlineExtension = createSubagentsExtension({
     sessionId,
     agentDir: opts.agentDir,
@@ -1081,7 +1113,6 @@ export function buildRuntimeOptions(
       { name: "free-pi-subagent-provider", factory: (pi: ExtensionAPI) => registerProviders(pi, subSessionId, { "x-freepi-subagent": "1" }) },
       // A subagent's requests belong to the parent's current user message: same x-turn-id.
       createTurnHeaderExtension(),
-      subagentHeartbeat,
       createToolGuardExtension({
         baseUrl: opts.baseUrl,
         getToken: () => auth.getJwt(),
@@ -1168,6 +1199,7 @@ export function buildRuntimeOptions(
     // Reacts to a compaction that failed at the token cap (retries once with a brevity instruction)
     // or on a model limit/credit refusal (temporarily compacts on a free model, then restores).
     createCompactFallbackExtension({ freeModels: () => compactFreeModels(opts), limitTracker }),
+    ...(opts.autoCompactOnPromptCap ? [createAutoCompactOnPromptCapExtension({ state: opts.autoCompactOnPromptCap })] : []),
     createLoopGuardExtension({
       terminal: tty.stdin && tty.stdout,
       shouldResetOnInput: (event) => !goalBridge.consumeAutonomousInput(event),

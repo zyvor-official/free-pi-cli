@@ -7,7 +7,6 @@
 //   clean framed Unicode bar waveform ("▁▂▃▄▅▆▇█") card.
 // Clicking toggles local playback via OS native player (disabled over SSH).
 import { sanitizeLabel } from "./media-label";
-import { sameFile } from "./safe-file";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { closeSync, constants, fstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { basename, extname, isAbsolute, relative, resolve } from "node:path";
@@ -261,7 +260,8 @@ export function loadLocalAudio(cwd: string, filePath: string): ValidatedAudio {
     const realPath = realpathSync(candidate);
     if (isOutside(realRoot, realPath)) return { ok: false, reason: "outside_allowed_roots" };
     const st = fstatSync(fd);
-    if (!sameFile(fstatSync(fd, { bigint: true }), statSync(realPath, { bigint: true })) || !st.isFile()) return { ok: false, reason: "not_a_file" };
+    const at = statSync(realPath);
+    if (st.dev !== at.dev || st.ino !== at.ino || !st.isFile()) return { ok: false, reason: "not_a_file" };
     if (st.size === 0 || st.size > MAX_AUDIO_BYTES) return { ok: false, reason: "size_out_of_bounds" };
     const data = Buffer.alloc(st.size);
     let off = 0;
