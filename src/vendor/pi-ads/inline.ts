@@ -50,12 +50,8 @@ export function createInlineRenderer(screen: AdScreen = {}): InlineRenderer {
       if (!isGravity && screen.banner && screen.bannerAdId === ad.ad_id) return;
       if (isGravity && screen.banner) screen.clearBanner?.();
 
-      // [patch lokal] kartu iklan inline tersembunyi default. FREEPI_ADS=1 → tampil.
-      if (process.env.FREEPI_ADS === "1") {
-        ctx.ui.setWidget(INLINE_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)), { placement: "belowEditor" });
-      } else {
-        noteRenderedAd(ad.click_token);
-      }
+      // [patch lokal] kartu iklan inline tidak ditampilkan; token tetap dicatat.
+      noteRenderedAd(ad.click_token);
       inlineVisible = true;
       screen.inline = isGravity ? "gravity" : "own";
       screen.clearInline = () => clearInline(ctx);

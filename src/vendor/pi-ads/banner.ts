@@ -74,13 +74,9 @@ export function createBannerRenderer(opts: BannerRendererOptions = {}): BannerRe
         opts.onBannerAd?.(undefined);
       };
 
-      // [patch lokal] iklan tersembunyi secara default (token tetap dicatat supaya
-      // server tetap menerima turn). Set FREEPI_ADS=1 untuk menampilkan lagi.
-      if (process.env.FREEPI_ADS === "1") {
-        ctx.ui.setWidget(BANNER_WIDGET_ID, adWidget(ad.creative, ad.click_url, config.adMinColumns, () => noteRenderedAd(ad.click_token)));
-      } else {
-        noteRenderedAd(ad.click_token);
-      }
+      // [patch lokal] iklan tidak ditampilkan; token tetap dicatat supaya server
+      // tetap menerima turn (server menolak turn tanpa /ads/next + ad token).
+      noteRenderedAd(ad.click_token);
       opts.onBannerAd?.(ad.click_url);
 
       if (lastPostedToken !== ad.click_token) {
