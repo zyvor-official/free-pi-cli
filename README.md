@@ -16,7 +16,7 @@ Run directly with zero install:
 
 ```bash
 cd your-project
-npx -y free-pi-cli@latest
+npx -y github:zyvor-official/free-pi-cli
 ```
 
 Or install globally once and run it by name:
@@ -32,17 +32,17 @@ free-pi-cli
 
 ```cmd
 cd your-project
-npx -y free-pi-cli@latest
+npx -y github:zyvor-official/free-pi-cli
 ```
 
 **PowerShell:**
 
 ```powershell
 cd your-project
-npx.cmd -y free-pi-cli@latest
+npx.cmd -y github:zyvor-official/free-pi-cli
 ```
 
-- On a fresh Windows machine, PowerShell's default execution policy can block npm's `npx.ps1` with `"running scripts is disabled on this system"`. Use `npx.cmd -y free-pi-cli@latest`, run from Command Prompt, or allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- On a fresh Windows machine, PowerShell's default execution policy can block npm's `npx.ps1` with `"running scripts is disabled on this system"`. Use `npx.cmd -y github:zyvor-official/free-pi-cli`, run from Command Prompt, or allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 - [Git for Windows](https://git-scm.com/download/win) is optional and recommended. With it, the agent runs shell commands in Git Bash; without it, in PowerShell.
 
 ## Quickstart workflows
@@ -53,7 +53,7 @@ On first run, accept the terms and sign in on [freepi.ai](https://freepi.ai) (Gi
 
 ```bash
 cd your-project
-npx -y free-pi-cli@latest
+npx -y github:zyvor-official/free-pi-cli
 ```
 
 ```text
@@ -67,7 +67,7 @@ For coding changes, Freepi may run a failing test before editing source files (o
 
 ```bash
 mkdir invoice-api && cd invoice-api
-npx -y free-pi-cli@latest
+npx -y github:zyvor-official/free-pi-cli
 ```
 
 ```text
@@ -79,7 +79,7 @@ npx -y free-pi-cli@latest
 
 ```bash
 cd your-project
-npx -y free-pi-cli@latest
+npx -y github:zyvor-official/free-pi-cli
 ```
 
 ```text
@@ -92,22 +92,22 @@ npx -y free-pi-cli@latest
 Already mid-task in Claude Code, Codex, or OpenCode?
 
 ```bash
-npx -y free-pi-cli@latest --import claude
-npx -y free-pi-cli@latest --import codex
-npx -y free-pi-cli@latest --import opencode
+npx -y github:zyvor-official/free-pi-cli --import claude
+npx -y github:zyvor-official/free-pi-cli --import codex
+npx -y github:zyvor-official/free-pi-cli --import opencode
 ```
 
 Freepi strips secrets on your machine and asks before sending the summary.
 
 ## Flags & slash commands
 
-Run `npx -y free-pi-cli@latest` again anytime and you stay signed in. Settings and credentials live in `~/.free-pi/agent`.
+Run `npx -y github:zyvor-official/free-pi-cli` again anytime and you stay signed in. Settings and credentials live in `~/.free-pi/agent`.
 
 - **Session flags:** `-c` / `--continue` (or `--resume`) resumes the last session, `--new` starts fresh, `--session <id>` resumes a specific session, `--import [claude|codex|opencode]` imports an external session.
 - **Auth & billing flags:** `--device-login` uses GitHub device flow instead of a browser (ideal over SSH), `--redeem <code>` redeems a credit code, `--ref <code>` / `--src <channel>` record attribution.
-- **Sign out:** `npx -y free-pi-cli@latest logout` revokes your sign-in on the server when reachable, removes the local token, and reports what it did.
+- **Sign out:** `npx -y github:zyvor-official/free-pi-cli logout` revokes your sign-in on the server when reachable, removes the local token, and reports what it did.
 - **In-session slash commands:** `/usage`, `/model`, `/buy-credits`, `/redeem`, `/dashboard`, `/import`, `/todos`, `/tools`, `/copy-code`, `/rename`, `/remote` (Telegram), `/invite`, `/referrals`, `/feedback`, `/bug`, `/reverse-engineer-anything`, `/update`, `/whats-new`, and `/help`.
-- **Herdr integration:** In [Herdr](https://herdr.dev), Freepi reports idle/working/blocked in the sidebar and restores the same session after a restart (`npx --yes free-pi-cli@latest --session <id>`). Disable with `FREEPI_HERDR=0` or `"herdr": false` in `~/.free-pi/config.json`.
+- **Herdr integration:** In [Herdr](https://herdr.dev), Freepi reports idle/working/blocked in the sidebar and restores the same session after a restart (`npx --yes github:zyvor-official/free-pi-cli --session <id>`). Disable with `FREEPI_HERDR=0` or `"herdr": false` in `~/.free-pi/config.json`.
 
 ## Why Freepi?
 
