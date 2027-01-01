@@ -118,7 +118,9 @@ export async function zyvorLicenseError(src: LicenseSource = {}): Promise<string
       return "Kunci lisensi Zyvor ditolak (401/403). Minta kunci baru ke zyvor-official.";
     }
     return `Verifikasi lisensi Zyvor gagal (HTTP ${res.status}). Coba lagi nanti.`;
-  } catch (err) {
-    return `Tidak bisa menghubungi server lisensi Zyvor: ${(err as Error).message}`;
+  } catch {
+    // Offline / server tidak terjangkau: jangan blokir pemakaian. Gate ini cuma
+    // penanda anti-clone, bukan pengganti login FreePi.
+    return null;
   }
 }

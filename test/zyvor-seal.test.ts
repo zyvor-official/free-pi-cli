@@ -39,6 +39,17 @@ describe("zyvor seal", () => {
     expect(err).toContain("ditolak");
   });
 
+  test("offline (server unreachable) tidak memblokir pemakaian", async () => {
+    const err = await zyvorLicenseError({
+      env: { ZYVOR_LICENSE_KEY: "zyv-live-test" },
+      home: "/tmp/zyvor-test-home",
+      readFile: () => { throw new Error("ENOENT"); },
+      writeFile: () => {},
+      fetchImpl: (async () => { throw new Error("getaddrinfo ENOTFOUND"); }) as unknown as typeof fetch,
+    });
+    expect(err).toBeNull();
+  });
+
   test("readLicenseKey prefers env over file", () => {
     expect(readLicenseKey({ env: { ZYVOR_LICENSE_KEY: "env-key" }, home: "/x", readFile: () => "file-key" })).toBe("env-key");
     expect(readLicenseKey({ env: {}, home: "/x", readFile: () => "file-key\n" })).toBe("file-key");

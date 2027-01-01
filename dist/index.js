@@ -32,7 +32,7 @@ if (err) {
   console.error(err);
   process.exit(1);
 }
-var { zyvorLicenseError } = await import("./chunk-aark1tkq.js");
+var { zyvorLicenseError } = await import("./chunk-ms8sz81c.js");
 var licenseErr = await zyvorLicenseError();
 if (licenseErr) {
   console.error(licenseErr);

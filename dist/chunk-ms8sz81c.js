@@ -83,8 +83,8 @@ async function zyvorLicenseError(src = {}) {
       return "Kunci lisensi Zyvor ditolak (401/403). Minta kunci baru ke zyvor-official.";
     }
     return `Verifikasi lisensi Zyvor gagal (HTTP ${res.status}). Coba lagi nanti.`;
-  } catch (err) {
-    return `Tidak bisa menghubungi server lisensi Zyvor: ${err.message}`;
+  } catch {
+    return null;
   }
 }
 export {
