@@ -533,20 +533,20 @@ describe("subagent sessions: isolation and messaging edge cases", () => {
     expect(worker.toolNames).toContain("write");
   }, 20_000);
 
-  test("a message to a sibling that has not started yet (a fifth task waits for one of the 4 slots) arrives with its task", async () => {
+  test("a message to a sibling that has not started yet (a sixth task waits for one of the 5 slots) arrives with its task", async () => {
     updateAllowanceCache({ remaining_credits_today: 1, allowance_credits: 1, premium_bought_credits: 5000 });
     const stub = startStub((r, h) => {
-      if (!r.sub) return r.n === 0 ? h.call("subagent", { tasks: ["one", "two", "three", "four", "five"].map((w) => ({ agent: "scout", task: `task ${w}` })) }) : h.say("parent done");
-      if (r.sessionId.endsWith("~sub-1")) return r.n === 0 ? h.call("send_message", { to: "scout-5", message: "early-note" }) : h.say("one done");
+      if (!r.sub) return r.n === 0 ? h.call("subagent", { tasks: ["one", "two", "three", "four", "five", "six"].map((w) => ({ agent: "scout", task: `task ${w}` })) }) : h.say("parent done");
+      if (r.sessionId.endsWith("~sub-1")) return r.n === 0 ? h.call("send_message", { to: "scout-6", message: "early-note" }) : h.say("one done");
       return (async () => { await Bun.sleep(300); return h.say("done"); })();
     });
     cleanup.push(() => stub.server.stop(true));
     const session = await parentSession(stub.baseUrl, [{ id: "deepseek-v4-flash", name: "Flash" }], "sess-early");
     await session.prompt("go");
-    expect(stub.maxOpenSub()).toBe(4);
-    const five = subOf(stub.seen).find((s) => s.sessionId.endsWith("~sub-5"))!;
-    expect(five.raw).toContain("Message from scout-1: early-note");
-    expect(five.raw).toContain("task five");
+    expect(stub.maxOpenSub()).toBe(5);
+    const six = subOf(stub.seen).find((s) => s.sessionId.endsWith("~sub-6"))!;
+    expect(six.raw).toContain("Message from scout-1: early-note");
+    expect(six.raw).toContain("task six");
   }, 30_000);
 
   test("the server's own 403 wording is shown, not a canned message", async () => {
@@ -836,7 +836,7 @@ describe("subagent concurrency is per parent session, not per tool call", () => 
       { name: "subagent", args: { tasks: [{ agent: "scout", task: "b1" }, { agent: "scout", task: "b2" }, { agent: "scout", task: "b3" }] } },
     ]);
 
-  test("two parallel subagent calls on a paid model never run more than 4 child prompts at once", async () => {
+  test("two parallel subagent calls on a paid model never run more than 5 child prompts at once", async () => {
     updateAllowanceCache({ remaining_credits_today: 1, allowance_credits: 1, premium_bought_credits: 5000 });
     const stub = startStub(async (r, h) => {
       if (!r.sub) return r.n === 0 ? twoCalls(r.model) : h.say("parent done");
@@ -847,10 +847,10 @@ describe("subagent concurrency is per parent session, not per tool call", () => 
     const session = await parentSession(stub.baseUrl, [{ id: "deepseek-v4-flash", name: "Flash" }], "sess-conc-paid");
     await session.prompt("go");
     expect(subOf(stub.seen).length).toBe(6);
-    expect(stub.maxOpenSub()).toBe(4);
+    expect(stub.maxOpenSub()).toBe(5);
   }, 30_000);
 
-  test("two parallel subagent calls on Particle never run more than 4 child prompts at once", async () => {
+  test("two parallel subagent calls on Particle never run more than 5 child prompts at once", async () => {
     const stub = startStub(async (r, h) => {
       if (!r.sub) return r.n === 0 ? twoCalls(r.model) : h.say("parent done");
       await Bun.sleep(500);
@@ -860,10 +860,10 @@ describe("subagent concurrency is per parent session, not per tool call", () => 
     const session = await parentSession(stub.baseUrl, PARTICLE, "sess-conc-particle");
     await session.prompt("go");
     expect(subOf(stub.seen).length).toBe(6);
-    expect(stub.maxOpenSub()).toBe(4);
+    expect(stub.maxOpenSub()).toBe(5);
   }, 30_000);
 
-  test("the lead resuming a finished child counts against the same limit of 4", async () => {
+  test("the lead resuming a finished child counts against the same limit of 5", async () => {
     updateAllowanceCache({ remaining_credits_today: 1, allowance_credits: 1, premium_bought_credits: 5000 });
     const stub = startStub(async (r, h) => {
       if (!r.sub) {
@@ -883,7 +883,7 @@ describe("subagent concurrency is per parent session, not per tool call", () => 
     const session = await parentSession(stub.baseUrl, [{ id: "deepseek-v4-flash", name: "Flash" }], "sess-conc-resume");
     await session.prompt("go");
     expect(subOf(stub.seen).length).toBe(6); // first, the resumed turn, and 4 new tasks
-    expect(stub.maxOpenSub()).toBe(4);
+    expect(stub.maxOpenSub()).toBe(5);
   }, 30_000);
 });
 
@@ -931,7 +931,7 @@ describe("the live card shows the whole swarm", () => {
     const names = Array.from({ length: 12 }, (_, i) => `scout-${i + 1}`);
     for (const u of [...updates, result.details!]) expect(u.runs.map((r) => r.name)).toEqual(names);
     expect(statuses(result.details!)).toEqual(Array(12).fill("completed"));
-    expect(stub.maxOpenSub()).toBe(4);
+    expect(stub.maxOpenSub()).toBe(5);
   }, 20_000);
 
   test("cancelling the turn keeps a row per agent; the ones still queued never start", async () => {
@@ -943,13 +943,13 @@ describe("the live card shows the whole swarm", () => {
     const session = await parentSession(stub.baseUrl, PARTICLE, "sess-board-abort");
     const abort = new AbortController();
     const run = subagentTool(session).execute("c1", swarm(6), abort.signal, undefined, toolCtx(session));
-    for (let i = 0; i < 100 && subOf(stub.seen).length < 4; i++) await Bun.sleep(20);
+    for (let i = 0; i < 100 && subOf(stub.seen).length < 5; i++) await Bun.sleep(20);
     abort.abort();
     const result = await run;
     expect(result.isError).toBe(true);
     expect(statuses(result.details!)).toEqual(Array(6).fill("aborted"));
     expect(result.content[0]!.text).toContain("scout-6 (scout) - cancelled by the user");
-    expect(subOf(stub.seen).length).toBe(4);
+    expect(subOf(stub.seen).length).toBe(5);
   }, 20_000);
 
   test("two subagent calls in one turn each report only their own agents", async () => {

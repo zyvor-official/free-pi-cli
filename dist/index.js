@@ -32,12 +32,6 @@ if (err) {
   console.error(err);
   process.exit(1);
 }
-var { zyvorLicenseError } = await import("./chunk-ms8sz81c.js");
-var licenseErr = await zyvorLicenseError();
-if (licenseErr) {
-  console.error(licenseErr);
-  process.exit(1);
-}
 var argv = process.argv.slice(2);
 if (argv.length === 1 && ["--version", "-v", "--help", "-h", "help"].includes(argv[0])) {
   const { HELP_TEXT, versionLine } = await import("./chunk-q3ap755e.js");
@@ -51,7 +45,7 @@ if (installErr) {
   process.exit(1);
 }
 try {
-  await import("./chunk-b4kjz39y.js");
+  await import("./chunk-2exhbzrh.js");
 } catch (loadErr) {
   const detail = missingModuleDetail(loadErr);
   if (detail) {

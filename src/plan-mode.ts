@@ -1,41 +1,44 @@
-// Plan mode — read-only exploration. /plan toggles it; while active the write
-// tools (edit/write) are removed from the active set and bash is limited to an
-// allowlist of read-only commands. Ported from the pi example extension
-// (examples/extensions/plan-mode) so it ships inside free-pi-cli.
+// Plan mode — modeled on opencode's Plan agent.
 //
-// /plan        toggle plan mode
-// /plan-todos  show the current plan progress
-// Ctrl+Alt+P   toggle plan mode
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { AssistantMessage, TextContent } from "@earendil-works/pi-ai";
+// A toggled read-only planning mode, not a separate agent:
+//   /plan              toggle plan mode
+//   Ctrl+Alt+P         toggle plan mode
+//   --plan             start in plan mode
+//
+// While plan mode is on:
+//   - edit/write/patch are blocked everywhere EXCEPT inside ~/.freepi/plan/,
+//     so the model may write markdown plan files there and nothing else;
+//   - bash is NOT restricted (same as opencode's Plan agent);
+//   - the model is told the Plan-mode instructions, and when the mode is
+//     switched off it gets the "no longer in Plan mode" note once;
+//   - progress is tracked with the existing `todo` tool (opencode uses
+//     todowrite) and questions with `ask_user` (opencode uses question).
 import type { ExtensionAPI, ExtensionContext, InlineExtension } from "@earendil-works/pi-coding-agent";
 import { Key } from "@earendil-works/pi-tui";
-import { extractTodoItems, isSafeCommand, markCompletedSteps, type TodoItem } from "./plan-mode-utils";
+import { isInsidePlanDirectory, planDirectory } from "./plan-mode-utils";
 
 export const PLAN_MODE_STATUS_KEY = "plan-mode";
-export const PLAN_TODOS_WIDGET = "plan-todos";
+export const PLAN_MODE_ENTRY = "plan-mode";
 
-const PLAN_MODE_TOOLS = ["read", "bash", "grep", "find", "ls"];
-const NORMAL_MODE_TOOLS = ["read", "bash", "edit", "write"];
-const PLAN_MODE_DISABLED_TOOLS = new Set<string>(["edit", "write"]);
-const PLAN_MANAGED_TOOLS = new Set<string>([...PLAN_MODE_TOOLS, ...NORMAL_MODE_TOOLS]);
+/** Write tools flat-blocked outside the plan directory. */
+const WRITE_TOOLS = new Set<string>(["edit", "write", "patch", "multi_edit", "multiedit", "notebook_edit"]);
+
+export function planInstructions(dir: string): { selected: string; unselected: string } {
+  return {
+    selected: `You are in Plan mode. Discuss the plan with the user directly in the conversation. Do not create or update plan files unless the user explicitly asks you to; when they do, write them only in:
+${dir}
+
+Do not modify any other files or ask a subagent to do so.
+
+You remain in Plan mode until the user turns it off with /plan. If the user asks you to implement changes, do not do so. Tell them they need to turn plan mode off first.
+
+Bash is not restricted, so use it to read and explore. Record the plan's steps with the todo tool so the user can follow progress, and ask the user with ask_user when the request is ambiguous.`,
+    unselected: `You are no longer in Plan mode, so you are NO LONGER in Plan mode. The previous Plan restrictions no longer apply. Any Plan mode instructions from earlier in this conversation are no longer active.`,
+  };
+}
 
 interface PlanModeState {
   enabled: boolean;
-  todos?: TodoItem[];
-  executing?: boolean;
-  toolsBeforePlanMode?: string[];
-}
-
-function isAssistantMessage(m: AgentMessage): m is AssistantMessage {
-  return m.role === "assistant" && Array.isArray(m.content);
-}
-
-function getTextContent(message: AssistantMessage): string {
-  return message.content
-    .filter((block): block is TextContent => block.type === "text")
-    .map((block) => block.text)
-    .join("\n");
 }
 
 export function createPlanModeExtension(): InlineExtension {
@@ -43,83 +46,32 @@ export function createPlanModeExtension(): InlineExtension {
     name: "free-pi-plan-mode",
     factory(pi: ExtensionAPI) {
       let planModeEnabled = false;
-      let executionMode = false;
-      let todoItems: TodoItem[] = [];
-      let toolsBeforePlanMode: string[] | undefined;
+      /** Set when the mode is turned off so the next prompt carries the off notice once. */
+      let pendingOffNotice = false;
 
       pi.registerFlag("plan", {
-        description: "Start in plan mode (read-only exploration)",
+        description: "Start in plan mode (plan only, no file changes)",
         type: "boolean",
         default: false,
       });
 
+      const dir = planDirectory();
+
       function updateStatus(ctx: ExtensionContext): void {
-        if (executionMode && todoItems.length > 0) {
-          const completed = todoItems.filter((t) => t.completed).length;
-          ctx.ui.setStatus(PLAN_MODE_STATUS_KEY, ctx.ui.theme.fg("accent", `📋 ${completed}/${todoItems.length}`));
-        } else if (planModeEnabled) {
-          ctx.ui.setStatus(PLAN_MODE_STATUS_KEY, ctx.ui.theme.fg("warning", "⏸ plan"));
-        } else {
-          ctx.ui.setStatus(PLAN_MODE_STATUS_KEY, undefined);
-        }
-
-        if (executionMode && todoItems.length > 0) {
-          const lines = todoItems.map((item) => {
-            if (item.completed) {
-              return ctx.ui.theme.fg("success", "☑ ") + ctx.ui.theme.fg("muted", ctx.ui.theme.strikethrough(item.text));
-            }
-            return `${ctx.ui.theme.fg("muted", "☐ ")}${item.text}`;
-          });
-          ctx.ui.setWidget(PLAN_TODOS_WIDGET, lines);
-        } else {
-          ctx.ui.setWidget(PLAN_TODOS_WIDGET, undefined);
-        }
-      }
-
-      function uniqueToolNames(toolNames: string[]): string[] {
-        return [...new Set(toolNames)];
-      }
-
-      function enablePlanModeTools(): void {
-        if (toolsBeforePlanMode === undefined) toolsBeforePlanMode = pi.getActiveTools();
-        pi.setActiveTools(
-          uniqueToolNames([
-            ...toolsBeforePlanMode.filter((name) => !PLAN_MODE_DISABLED_TOOLS.has(name)),
-            ...PLAN_MODE_TOOLS,
-          ]),
-        );
-      }
-
-      function restoreNormalModeTools(): void {
-        pi.setActiveTools(
-          toolsBeforePlanMode ??
-            uniqueToolNames([
-              ...NORMAL_MODE_TOOLS,
-              ...pi.getActiveTools().filter((name) => !PLAN_MANAGED_TOOLS.has(name)),
-            ]),
-        );
-        toolsBeforePlanMode = undefined;
+        ctx.ui.setStatus(PLAN_MODE_STATUS_KEY, planModeEnabled ? ctx.ui.theme.fg("warning", "⏸ plan") : undefined);
       }
 
       function persistState(): void {
-        pi.appendEntry("plan-mode", {
-          enabled: planModeEnabled,
-          todos: todoItems,
-          executing: executionMode,
-          toolsBeforePlanMode,
-        });
+        pi.appendEntry(PLAN_MODE_ENTRY, { enabled: planModeEnabled } satisfies PlanModeState);
       }
 
       function togglePlanMode(ctx: ExtensionContext): void {
         planModeEnabled = !planModeEnabled;
-        executionMode = false;
-        todoItems = [];
+        pendingOffNotice = !planModeEnabled;
 
         if (planModeEnabled) {
-          enablePlanModeTools();
-          ctx.ui.notify("Plan mode enabled. Built-in write tools disabled.");
+          ctx.ui.notify("Plan mode enabled. Writes are blocked outside " + dir);
         } else {
-          restoreNormalModeTools();
           ctx.ui.notify("Plan mode disabled. Full access restored.");
         }
         updateStatus(ctx);
@@ -127,20 +79,8 @@ export function createPlanModeExtension(): InlineExtension {
       }
 
       pi.registerCommand("plan", {
-        description: "Toggle plan mode (read-only exploration)",
+        description: "Toggle plan mode (plan first, no file changes)",
         handler: async (_args, ctx) => togglePlanMode(ctx),
-      });
-
-      pi.registerCommand("plan-todos", {
-        description: "Show the current plan progress",
-        handler: async (_args, ctx) => {
-          if (todoItems.length === 0) {
-            ctx.ui.notify("No todos. Create a plan first with /plan", "info");
-            return;
-          }
-          const list = todoItems.map((item, i) => `${i + 1}. ${item.completed ? "✓" : "○"} ${item.text}`).join("\n");
-          ctx.ui.notify(`Plan Progress:\n${list}`, "info");
-        },
       });
 
       pi.registerShortcut(Key.ctrlAlt("p"), {
@@ -148,168 +88,37 @@ export function createPlanModeExtension(): InlineExtension {
         handler: async (ctx) => togglePlanMode(ctx),
       });
 
-      // Block destructive bash commands in plan mode.
+      // The write gate: block every write tool outside the plan directory.
       pi.on("tool_call", async (event) => {
-        if (!planModeEnabled || event.toolName !== "bash") return;
-        const command = event.input.command as string;
-        if (!isSafeCommand(command)) {
-          return {
-            block: true,
-            reason: `Plan mode: command blocked (not allowlisted). Use /plan to disable plan mode first.\nCommand: ${command}`,
-          };
-        }
+        if (!planModeEnabled) return;
+        if (!WRITE_TOOLS.has(event.toolName)) return;
+        const target = (event.input as { path?: unknown })?.path;
+        if (typeof target === "string" && isInsidePlanDirectory(target, dir)) return;
+        return {
+          block: true,
+          reason: `Cannot use ${event.toolName} to modify files outside the Plan directory: ${dir}`,
+        };
       });
 
       // Drop stale plan-mode context once the mode is off.
       pi.on("context", async (event) => {
         if (planModeEnabled) return;
         return {
-          messages: event.messages.filter((m) => {
-            const msg = m as AgentMessage & { customType?: string };
-            if (msg.customType === "plan-mode-context") return false;
-            if (msg.role !== "user") return true;
-            const content = msg.content;
-            if (typeof content === "string") return !content.includes("[PLAN MODE ACTIVE]");
-            if (Array.isArray(content)) {
-              return !content.some(
-                (c) => c.type === "text" && (c as TextContent).text?.includes("[PLAN MODE ACTIVE]"),
-              );
-            }
-            return true;
-          }),
+          messages: event.messages.filter((m) => (m as { customType?: string }).customType !== "plan-mode-context"),
         };
       });
 
-      // Inject the plan/execution instruction before a user prompt.
+      // Inject the plan instruction before a user prompt.
       pi.on("before_agent_start", async (event) => {
         if (event.messageType !== "user") return;
+        const text = planInstructions(dir);
 
         if (planModeEnabled) {
-          return {
-            message: {
-              customType: "plan-mode-context",
-              content: `[PLAN MODE ACTIVE]
-You are in plan mode - a read-only exploration mode for safe code analysis.
-
-Restrictions:
-- Built-in edit and write tools are disabled
-- Other currently active tools remain available
-- Bash is restricted to an allowlist of read-only commands
-
-Ask clarifying questions when the request is ambiguous.
-
-Create a detailed numbered plan under a "Plan:" header:
-
-Plan:
-1. First step description
-2. Second step description
-...
-
-Do NOT attempt to make changes - just describe what you would do.`,
-              display: false,
-            },
-          };
+          return { message: { customType: "plan-mode-context", content: text.selected, display: false } };
         }
-
-        if (executionMode && todoItems.length > 0) {
-          const remaining = todoItems.filter((t) => !t.completed);
-          const todoList = remaining.map((t) => `${t.step}. ${t.text}`).join("\n");
-          return {
-            message: {
-              customType: "plan-execution-context",
-              content: `[EXECUTING PLAN - Full tool access enabled]
-
-Remaining steps:
-${todoList}
-
-Execute each step in order.
-After completing a step, include a [DONE:n] tag in your response.`,
-              display: false,
-            },
-          };
-        }
-      });
-
-      // Track progress after each turn.
-      pi.on("turn_end", async (event, ctx) => {
-        if (!executionMode || todoItems.length === 0) return;
-        if (!isAssistantMessage(event.message)) return;
-        if (markCompletedSteps(getTextContent(event.message), todoItems) > 0) updateStatus(ctx);
-        persistState();
-      });
-
-      // Plan completion + the "what next?" prompt.
-      pi.on("agent_end", async (event, ctx) => {
-        if (executionMode && todoItems.length > 0) {
-          if (todoItems.every((t) => t.completed)) {
-            const completedList = todoItems.map((t) => `~~${t.text}~~`).join("\n");
-            pi.sendMessage(
-              { customType: "plan-complete", content: `**Plan Complete!** ✓\n\n${completedList}`, display: true },
-              { triggerTurn: false },
-            );
-            executionMode = false;
-            todoItems = [];
-            updateStatus(ctx);
-            persistState();
-          }
-          return;
-        }
-
-        if (!planModeEnabled || !ctx.hasUI) return;
-
-        const lastAssistant = [...event.messages].reverse().find(isAssistantMessage);
-        if (lastAssistant) {
-          const extracted = extractTodoItems(getTextContent(lastAssistant));
-          if (extracted.length > 0) todoItems = extracted;
-        }
-        if (todoItems.length === 0) return;
-        persistState();
-
-        const todoListText = todoItems.map((t, i) => `${i + 1}. ☐ ${t.text}`).join("\n");
-        const planTodoListMessage = {
-          customType: "plan-todo-list",
-          content: `**Plan Steps (${todoItems.length}):**\n\n${todoListText}`,
-          display: true,
-        };
-
-        const choice = await ctx.ui.select("Plan mode - what next?", [
-          "Execute the plan (track progress)",
-          "Stay in plan mode",
-          "Refine the plan",
-        ]);
-
-        if (choice?.startsWith("Execute")) {
-          const firstTodoItem = todoItems[0];
-          if (!firstTodoItem) return;
-
-          planModeEnabled = false;
-          executionMode = true;
-          restoreNormalModeTools();
-          updateStatus(ctx);
-          persistState();
-
-          const remainingList = todoItems.map((t) => `${t.step}. ${t.text}`).join("\n");
-          pi.sendMessage(planTodoListMessage, { deliverAs: "followUp" });
-          pi.sendMessage(
-            {
-              customType: "plan-mode-execute",
-              content: `Execute the plan.
-
-Remaining steps:
-${remainingList}
-
-Start with: ${firstTodoItem.text}
-After completing a step, include a [DONE:n] tag in your response.`,
-              display: true,
-            },
-            { triggerTurn: true, deliverAs: "followUp" },
-          );
-        } else if (choice === "Refine the plan") {
-          const refinement = await ctx.ui.editor("Refine the plan:", "");
-          if (refinement?.trim()) {
-            pi.sendMessage(planTodoListMessage, { deliverAs: "followUp" });
-            pi.sendUserMessage(refinement.trim(), { deliverAs: "followUp" });
-          }
+        if (pendingOffNotice) {
+          pendingOffNotice = false;
+          return { message: { customType: "plan-mode-context", content: text.unselected, display: false } };
         }
       });
 
@@ -318,37 +127,13 @@ After completing a step, include a [DONE:n] tag in your response.`,
         if (pi.getFlag("plan") === true) planModeEnabled = true;
 
         const entries = ctx.sessionManager.getEntries();
-        const planModeEntry = entries
-          .filter((e: { type: string; customType?: string }) => e.type === "custom" && e.customType === "plan-mode")
+        const entry = entries
+          .filter((e: { type: string; customType?: string }) => e.type === "custom" && e.customType === PLAN_MODE_ENTRY)
           .pop() as { data?: PlanModeState } | undefined;
-
-        if (planModeEntry?.data) {
-          planModeEnabled = planModeEntry.data.enabled ?? planModeEnabled;
-          todoItems = planModeEntry.data.todos ?? todoItems;
-          executionMode = planModeEntry.data.executing ?? executionMode;
-          toolsBeforePlanMode = planModeEntry.data.toolsBeforePlanMode ?? toolsBeforePlanMode;
+        if (entry?.data && typeof entry.data.enabled === "boolean") {
+          planModeEnabled = entry.data.enabled;
         }
 
-        if (planModeEntry !== undefined && executionMode && todoItems.length > 0) {
-          let executeIndex = -1;
-          for (let i = entries.length - 1; i >= 0; i--) {
-            const entry = entries[i] as { type: string; customType?: string };
-            if (entry.customType === "plan-mode-execute") {
-              executeIndex = i;
-              break;
-            }
-          }
-          const messages: AssistantMessage[] = [];
-          for (let i = executeIndex + 1; i < entries.length; i++) {
-            const entry = entries[i] as { type?: string; message?: unknown };
-            if (entry.type === "message" && isAssistantMessage(entry.message as AgentMessage)) {
-              messages.push(entry.message as AssistantMessage);
-            }
-          }
-          markCompletedSteps(messages.map(getTextContent).join("\n"), todoItems);
-        }
-
-        if (planModeEnabled) enablePlanModeTools();
         updateStatus(ctx);
       });
     },

@@ -25,14 +25,6 @@ if (err) {
   process.exit(1);
 }
 
-// Zyvor seal: build zyvor-official wajib punya kunci lisensi Zyvor.
-const { zyvorLicenseError } = await import("./zyvor-seal");
-const licenseErr = await zyvorLicenseError();
-if (licenseErr) {
-  console.error(licenseErr);
-  process.exit(1);
-}
-
 // Fast path (#1913): bare --version / --help print without loading the main chunk (~2 s).
 // Runs only AFTER the guard above. Anything else (extra args, other flags) goes to main().
 const argv = process.argv.slice(2);

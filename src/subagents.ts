@@ -47,7 +47,7 @@ export const CHECKLIST_TOOL = "checklist";
 /** Most tasks in a chain or a workflow plan. */
 export const MAX_PARALLEL = 8;
 /** Most agents in one parallel call; SUBAGENT_CONCURRENCY of them run at a time and the rest wait their turn. */
-export const MAX_SWARM = 16;
+export const MAX_SWARM = 20;
 /** One subagent's reply into the lead is byte-capped — a call can return many of them (issue #1211). A swarm over MAX_PARALLEL shares the same total. */
 export const SUBAGENT_RESULT_MAX_BYTES = 16 * 1024;
 /** How much of a reply the card keeps: details are saved in the session file, which already holds the full text once. */
@@ -88,8 +88,8 @@ export function subagentsAvailable(_modelId: string | undefined, hasCredit: bool
   return hasCredit || isFreeUnlimited;
 }
 
-/** The server admits up to 4 parallel subagents of one parent session on premium credit. */
-export const SUBAGENT_CONCURRENCY = 4;
+/** 1 lead + 5 subagents = 6 agents max per parent session. */
+export const SUBAGENT_CONCURRENCY = 5;
 export function subagentConcurrency(_modelId: string | undefined): number {
   return SUBAGENT_CONCURRENCY;
 }

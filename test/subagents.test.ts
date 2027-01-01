@@ -62,10 +62,10 @@ describe("subagentsAvailable: gating (premium credit or free_unlimited model)", 
 });
 
 describe("subagentConcurrency", () => {
-  test("4 at a time on every model (the server admits up to 4 parallel subagents of one parent on credit)", () => {
-    expect(subagentConcurrency("particle")).toBe(4);
-    expect(subagentConcurrency("deepseek-v4-flash")).toBe(4);
-    expect(subagentConcurrency(undefined)).toBe(4);
+  test("5 at a time on every model (1 lead + 5 subagents = 6 agents max)", () => {
+    expect(subagentConcurrency("particle")).toBe(5);
+    expect(subagentConcurrency("deepseek-v4-flash")).toBe(5);
+    expect(subagentConcurrency(undefined)).toBe(5);
   });
 });
 

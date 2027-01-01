@@ -2441,8 +2441,8 @@ var require_nacl_fast = __commonJS(function(exports, module) {
 // src/main.ts
 import { spawn as spawn15 } from "node:child_process";
 import { realpathSync as realpathSync17, writeFileSync as writeFileSync20 } from "node:fs";
-import { homedir as homedir19 } from "node:os";
-import { dirname as dirname27, join as join44 } from "node:path";
+import { homedir as homedir20 } from "node:os";
+import { dirname as dirname27, join as join45 } from "node:path";
 
 // src/browser.ts
 import { spawn } from "node:child_process";
@@ -8148,7 +8148,7 @@ function dropPixelSignalHandlers() {
     process.removeListener("newListener", onNew);
   };
 }
-function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-0xf6bfvt.js")) {
+function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-wnh5qe77.js")) {
   if (env.FREEPI_NO_GRAVITY_PIXEL === "1")
     return;
   const userId = userIdFromJwt(jwt);
@@ -9097,7 +9097,7 @@ function createAdsExtension(opts) {
 
 // src/pi-launch.ts
 import { realpathSync as realpathSync16 } from "node:fs";
-import { join as join40, resolve as resolve22 } from "node:path";
+import { join as join41, resolve as resolve23 } from "node:path";
 
 // src/timp-e2ee.ts
 var import_tweetnacl = __toESM(require_nacl_fast(), 1);
@@ -37189,446 +37189,114 @@ Run /undo <n> to restore.`, "info");
 import { Key } from "@earendil-works/pi-tui";
 
 // src/plan-mode-utils.ts
-var DESTRUCTIVE_PATTERNS = [
-  /\brm\b/i,
-  /\brmdir\b/i,
-  /\bmv\b/i,
-  /\bcp\b/i,
-  /\bmkdir\b/i,
-  /\btouch\b/i,
-  /\bchmod\b/i,
-  /\bchown\b/i,
-  /\bchgrp\b/i,
-  /\bln\b/i,
-  /\btee\b/i,
-  /\btruncate\b/i,
-  /\bdd\b/i,
-  /\bshred\b/i,
-  /(^|[^<])>(?!>)/,
-  />>/,
-  /\bnpm\s+(install|uninstall|update|ci|link|publish)/i,
-  /\byarn\s+(add|remove|install|publish)/i,
-  /\bpnpm\s+(add|remove|install|publish)/i,
-  /\bpip\s+(install|uninstall)/i,
-  /\bapt(-get)?\s+(install|remove|purge|update|upgrade)/i,
-  /\bbrew\s+(install|uninstall|upgrade)/i,
-  /\bgit\s+(add|commit|push|pull|merge|rebase|reset|checkout|branch\s+-[dD]|stash|cherry-pick|revert|tag|init|clone)/i,
-  /\bsudo\b/i,
-  /\bsu\b/i,
-  /\bkill\b/i,
-  /\bpkill\b/i,
-  /\bkillall\b/i,
-  /\breboot\b/i,
-  /\bshutdown\b/i,
-  /\bsystemctl\s+(start|stop|restart|enable|disable)/i,
-  /\bservice\s+\S+\s+(start|stop|restart)/i,
-  /\b(vim?|nano|emacs|code|subl)\b/i
-];
-var SAFE_PATTERNS = [
-  /^\s*cat\b/,
-  /^\s*head\b/,
-  /^\s*tail\b/,
-  /^\s*less\b/,
-  /^\s*more\b/,
-  /^\s*grep\b/,
-  /^\s*find\b/,
-  /^\s*ls\b/,
-  /^\s*pwd\b/,
-  /^\s*echo\b/,
-  /^\s*printf\b/,
-  /^\s*wc\b/,
-  /^\s*sort\b/,
-  /^\s*uniq\b/,
-  /^\s*diff\b/,
-  /^\s*file\b/,
-  /^\s*stat\b/,
-  /^\s*du\b/,
-  /^\s*df\b/,
-  /^\s*tree\b/,
-  /^\s*which\b/,
-  /^\s*whereis\b/,
-  /^\s*type\b/,
-  /^\s*env\b/,
-  /^\s*printenv\b/,
-  /^\s*uname\b/,
-  /^\s*whoami\b/,
-  /^\s*id\b/,
-  /^\s*date\b/,
-  /^\s*cal\b/,
-  /^\s*uptime\b/,
-  /^\s*ps\b/,
-  /^\s*top\b/,
-  /^\s*htop\b/,
-  /^\s*free\b/,
-  /^\s*git\s+(status|log|diff|show|branch|remote|config\s+--get)/i,
-  /^\s*git\s+ls-/i,
-  /^\s*npm\s+(list|ls|view|info|search|outdated|audit)/i,
-  /^\s*yarn\s+(list|info|why|audit)/i,
-  /^\s*node\s+--version/i,
-  /^\s*python\s+--version/i,
-  /^\s*curl\s/i,
-  /^\s*wget\s+-O\s*-/i,
-  /^\s*jq\b/,
-  /^\s*sed\s+-n/i,
-  /^\s*awk\b/,
-  /^\s*rg\b/,
-  /^\s*fd\b/,
-  /^\s*bat\b/,
-  /^\s*eza\b/
-];
-function isSafeCommand(command) {
-  const isDestructive = DESTRUCTIVE_PATTERNS.some((p) => p.test(command));
-  const isSafe = SAFE_PATTERNS.some((p) => p.test(command));
-  return !isDestructive && isSafe;
+import { homedir as homedir14 } from "node:os";
+import { join as join35, resolve as resolve19, sep as sep9 } from "node:path";
+function planDirectory(home = homedir14()) {
+  return join35(home, ".freepi", "plan");
 }
-function cleanStepText(text) {
-  let cleaned = text.replace(/\*{1,2}([^*]+)\*{1,2}/g, "$1").replace(/`([^`]+)`/g, "$1").replace(/^(Use|Run|Execute|Create|Write|Read|Check|Verify|Update|Modify|Add|Remove|Delete|Install)\s+(the\s+)?/i, "").replace(/\s+/g, " ").trim();
-  if (cleaned.length > 0) {
-    cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-  }
-  if (cleaned.length > 50) {
-    cleaned = `${cleaned.slice(0, 47)}...`;
-  }
-  return cleaned;
-}
-function extractTodoItems(message) {
-  const items = [];
-  const headerMatch = message.match(/\*{0,2}Plan:\*{0,2}\s*\n/i);
-  if (!headerMatch)
-    return items;
-  const planSection = message.slice(message.indexOf(headerMatch[0]) + headerMatch[0].length);
-  const numberedPattern = /^\s*(\d+)[.)]\s+\*{0,2}([^*\n]+)/gm;
-  for (const match of planSection.matchAll(numberedPattern)) {
-    const text = match[2].trim().replace(/\*{1,2}$/, "").trim();
-    if (text.length > 5 && !text.startsWith("`") && !text.startsWith("/") && !text.startsWith("-")) {
-      const cleaned = cleanStepText(text);
-      if (cleaned.length > 3) {
-        items.push({ step: items.length + 1, text: cleaned, completed: false });
-      }
-    }
-  }
-  return items;
-}
-function extractDoneSteps(message) {
-  const steps = [];
-  for (const match of message.matchAll(/\[DONE:(\d+)\]/gi)) {
-    const step = Number(match[1]);
-    if (Number.isFinite(step))
-      steps.push(step);
-  }
-  return steps;
-}
-function markCompletedSteps(text, items) {
-  const doneSteps = extractDoneSteps(text);
-  for (const step of doneSteps) {
-    const item = items.find((t) => t.step === step);
-    if (item)
-      item.completed = true;
-  }
-  return doneSteps.length;
+function isInsidePlanDirectory(filePath, planDir = planDirectory(), home = homedir14()) {
+  if (!filePath)
+    return false;
+  const expanded = filePath.startsWith("~/") ? join35(home, filePath.slice(2)) : filePath === "~" ? home : filePath;
+  const abs = resolve19(expanded);
+  const root = resolve19(planDir);
+  return abs === root || abs.startsWith(root + sep9);
 }
 
 // src/plan-mode.ts
 var PLAN_MODE_STATUS_KEY = "plan-mode";
-var PLAN_TODOS_WIDGET = "plan-todos";
-var PLAN_MODE_TOOLS = ["read", "bash", "grep", "find", "ls"];
-var NORMAL_MODE_TOOLS = ["read", "bash", "edit", "write"];
-var PLAN_MODE_DISABLED_TOOLS = new Set(["edit", "write"]);
-var PLAN_MANAGED_TOOLS = new Set([...PLAN_MODE_TOOLS, ...NORMAL_MODE_TOOLS]);
-function isAssistantMessage(m) {
-  return m.role === "assistant" && Array.isArray(m.content);
-}
-function getTextContent(message) {
-  return message.content.filter((block) => block.type === "text").map((block) => block.text).join(`
-`);
+var PLAN_MODE_ENTRY = "plan-mode";
+var WRITE_TOOLS = new Set(["edit", "write", "patch", "multi_edit", "multiedit", "notebook_edit"]);
+function planInstructions(dir) {
+  return {
+    selected: `You are in Plan mode. Discuss the plan with the user directly in the conversation. Do not create or update plan files unless the user explicitly asks you to; when they do, write them only in:
+${dir}
+
+Do not modify any other files or ask a subagent to do so.
+
+You remain in Plan mode until the user turns it off with /plan. If the user asks you to implement changes, do not do so. Tell them they need to turn plan mode off first.
+
+Bash is not restricted, so use it to read and explore. Record the plan's steps with the todo tool so the user can follow progress, and ask the user with ask_user when the request is ambiguous.`,
+    unselected: `You are no longer in Plan mode, so you are NO LONGER in Plan mode. The previous Plan restrictions no longer apply. Any Plan mode instructions from earlier in this conversation are no longer active.`
+  };
 }
 function createPlanModeExtension() {
   return {
     name: "free-pi-plan-mode",
     factory(pi) {
       let planModeEnabled = false;
-      let executionMode = false;
-      let todoItems = [];
-      let toolsBeforePlanMode;
+      let pendingOffNotice = false;
       pi.registerFlag("plan", {
-        description: "Start in plan mode (read-only exploration)",
+        description: "Start in plan mode (plan only, no file changes)",
         type: "boolean",
         default: false
       });
+      const dir = planDirectory();
       function updateStatus(ctx) {
-        if (executionMode && todoItems.length > 0) {
-          const completed = todoItems.filter((t) => t.completed).length;
-          ctx.ui.setStatus(PLAN_MODE_STATUS_KEY, ctx.ui.theme.fg("accent", `\uD83D\uDCCB ${completed}/${todoItems.length}`));
-        } else if (planModeEnabled) {
-          ctx.ui.setStatus(PLAN_MODE_STATUS_KEY, ctx.ui.theme.fg("warning", "⏸ plan"));
-        } else {
-          ctx.ui.setStatus(PLAN_MODE_STATUS_KEY, undefined);
-        }
-        if (executionMode && todoItems.length > 0) {
-          const lines = todoItems.map((item) => {
-            if (item.completed) {
-              return ctx.ui.theme.fg("success", "☑ ") + ctx.ui.theme.fg("muted", ctx.ui.theme.strikethrough(item.text));
-            }
-            return `${ctx.ui.theme.fg("muted", "☐ ")}${item.text}`;
-          });
-          ctx.ui.setWidget(PLAN_TODOS_WIDGET, lines);
-        } else {
-          ctx.ui.setWidget(PLAN_TODOS_WIDGET, undefined);
-        }
-      }
-      function uniqueToolNames(toolNames) {
-        return [...new Set(toolNames)];
-      }
-      function enablePlanModeTools() {
-        if (toolsBeforePlanMode === undefined)
-          toolsBeforePlanMode = pi.getActiveTools();
-        pi.setActiveTools(uniqueToolNames([
-          ...toolsBeforePlanMode.filter((name) => !PLAN_MODE_DISABLED_TOOLS.has(name)),
-          ...PLAN_MODE_TOOLS
-        ]));
-      }
-      function restoreNormalModeTools() {
-        pi.setActiveTools(toolsBeforePlanMode ?? uniqueToolNames([
-          ...NORMAL_MODE_TOOLS,
-          ...pi.getActiveTools().filter((name) => !PLAN_MANAGED_TOOLS.has(name))
-        ]));
-        toolsBeforePlanMode = undefined;
+        ctx.ui.setStatus(PLAN_MODE_STATUS_KEY, planModeEnabled ? ctx.ui.theme.fg("warning", "⏸ plan") : undefined);
       }
       function persistState() {
-        pi.appendEntry("plan-mode", {
-          enabled: planModeEnabled,
-          todos: todoItems,
-          executing: executionMode,
-          toolsBeforePlanMode
-        });
+        pi.appendEntry(PLAN_MODE_ENTRY, { enabled: planModeEnabled });
       }
       function togglePlanMode(ctx) {
         planModeEnabled = !planModeEnabled;
-        executionMode = false;
-        todoItems = [];
+        pendingOffNotice = !planModeEnabled;
         if (planModeEnabled) {
-          enablePlanModeTools();
-          ctx.ui.notify("Plan mode enabled. Built-in write tools disabled.");
+          ctx.ui.notify("Plan mode enabled. Writes are blocked outside " + dir);
         } else {
-          restoreNormalModeTools();
           ctx.ui.notify("Plan mode disabled. Full access restored.");
         }
         updateStatus(ctx);
         persistState();
       }
       pi.registerCommand("plan", {
-        description: "Toggle plan mode (read-only exploration)",
+        description: "Toggle plan mode (plan first, no file changes)",
         handler: async (_args, ctx) => togglePlanMode(ctx)
-      });
-      pi.registerCommand("plan-todos", {
-        description: "Show the current plan progress",
-        handler: async (_args, ctx) => {
-          if (todoItems.length === 0) {
-            ctx.ui.notify("No todos. Create a plan first with /plan", "info");
-            return;
-          }
-          const list = todoItems.map((item, i) => `${i + 1}. ${item.completed ? "✓" : "○"} ${item.text}`).join(`
-`);
-          ctx.ui.notify(`Plan Progress:
-${list}`, "info");
-        }
       });
       pi.registerShortcut(Key.ctrlAlt("p"), {
         description: "Toggle plan mode",
         handler: async (ctx) => togglePlanMode(ctx)
       });
       pi.on("tool_call", async (event) => {
-        if (!planModeEnabled || event.toolName !== "bash")
+        if (!planModeEnabled)
           return;
-        const command = event.input.command;
-        if (!isSafeCommand(command)) {
-          return {
-            block: true,
-            reason: `Plan mode: command blocked (not allowlisted). Use /plan to disable plan mode first.
-Command: ${command}`
-          };
-        }
+        if (!WRITE_TOOLS.has(event.toolName))
+          return;
+        const target = event.input?.path;
+        if (typeof target === "string" && isInsidePlanDirectory(target, dir))
+          return;
+        return {
+          block: true,
+          reason: `Cannot use ${event.toolName} to modify files outside the Plan directory: ${dir}`
+        };
       });
       pi.on("context", async (event) => {
         if (planModeEnabled)
           return;
         return {
-          messages: event.messages.filter((m) => {
-            const msg = m;
-            if (msg.customType === "plan-mode-context")
-              return false;
-            if (msg.role !== "user")
-              return true;
-            const content = msg.content;
-            if (typeof content === "string")
-              return !content.includes("[PLAN MODE ACTIVE]");
-            if (Array.isArray(content)) {
-              return !content.some((c) => c.type === "text" && c.text?.includes("[PLAN MODE ACTIVE]"));
-            }
-            return true;
-          })
+          messages: event.messages.filter((m) => m.customType !== "plan-mode-context")
         };
       });
       pi.on("before_agent_start", async (event) => {
         if (event.messageType !== "user")
           return;
+        const text = planInstructions(dir);
         if (planModeEnabled) {
-          return {
-            message: {
-              customType: "plan-mode-context",
-              content: `[PLAN MODE ACTIVE]
-You are in plan mode - a read-only exploration mode for safe code analysis.
-
-Restrictions:
-- Built-in edit and write tools are disabled
-- Other currently active tools remain available
-- Bash is restricted to an allowlist of read-only commands
-
-Ask clarifying questions when the request is ambiguous.
-
-Create a detailed numbered plan under a "Plan:" header:
-
-Plan:
-1. First step description
-2. Second step description
-...
-
-Do NOT attempt to make changes - just describe what you would do.`,
-              display: false
-            }
-          };
+          return { message: { customType: "plan-mode-context", content: text.selected, display: false } };
         }
-        if (executionMode && todoItems.length > 0) {
-          const remaining = todoItems.filter((t) => !t.completed);
-          const todoList = remaining.map((t) => `${t.step}. ${t.text}`).join(`
-`);
-          return {
-            message: {
-              customType: "plan-execution-context",
-              content: `[EXECUTING PLAN - Full tool access enabled]
-
-Remaining steps:
-${todoList}
-
-Execute each step in order.
-After completing a step, include a [DONE:n] tag in your response.`,
-              display: false
-            }
-          };
-        }
-      });
-      pi.on("turn_end", async (event, ctx) => {
-        if (!executionMode || todoItems.length === 0)
-          return;
-        if (!isAssistantMessage(event.message))
-          return;
-        if (markCompletedSteps(getTextContent(event.message), todoItems) > 0)
-          updateStatus(ctx);
-        persistState();
-      });
-      pi.on("agent_end", async (event, ctx) => {
-        if (executionMode && todoItems.length > 0) {
-          if (todoItems.every((t) => t.completed)) {
-            const completedList = todoItems.map((t) => `~~${t.text}~~`).join(`
-`);
-            pi.sendMessage({ customType: "plan-complete", content: `**Plan Complete!** ✓
-
-${completedList}`, display: true }, { triggerTurn: false });
-            executionMode = false;
-            todoItems = [];
-            updateStatus(ctx);
-            persistState();
-          }
-          return;
-        }
-        if (!planModeEnabled || !ctx.hasUI)
-          return;
-        const lastAssistant = [...event.messages].reverse().find(isAssistantMessage);
-        if (lastAssistant) {
-          const extracted = extractTodoItems(getTextContent(lastAssistant));
-          if (extracted.length > 0)
-            todoItems = extracted;
-        }
-        if (todoItems.length === 0)
-          return;
-        persistState();
-        const todoListText = todoItems.map((t, i) => `${i + 1}. ☐ ${t.text}`).join(`
-`);
-        const planTodoListMessage = {
-          customType: "plan-todo-list",
-          content: `**Plan Steps (${todoItems.length}):**
-
-${todoListText}`,
-          display: true
-        };
-        const choice = await ctx.ui.select("Plan mode - what next?", [
-          "Execute the plan (track progress)",
-          "Stay in plan mode",
-          "Refine the plan"
-        ]);
-        if (choice?.startsWith("Execute")) {
-          const firstTodoItem = todoItems[0];
-          if (!firstTodoItem)
-            return;
-          planModeEnabled = false;
-          executionMode = true;
-          restoreNormalModeTools();
-          updateStatus(ctx);
-          persistState();
-          const remainingList = todoItems.map((t) => `${t.step}. ${t.text}`).join(`
-`);
-          pi.sendMessage(planTodoListMessage, { deliverAs: "followUp" });
-          pi.sendMessage({
-            customType: "plan-mode-execute",
-            content: `Execute the plan.
-
-Remaining steps:
-${remainingList}
-
-Start with: ${firstTodoItem.text}
-After completing a step, include a [DONE:n] tag in your response.`,
-            display: true
-          }, { triggerTurn: true, deliverAs: "followUp" });
-        } else if (choice === "Refine the plan") {
-          const refinement = await ctx.ui.editor("Refine the plan:", "");
-          if (refinement?.trim()) {
-            pi.sendMessage(planTodoListMessage, { deliverAs: "followUp" });
-            pi.sendUserMessage(refinement.trim(), { deliverAs: "followUp" });
-          }
+        if (pendingOffNotice) {
+          pendingOffNotice = false;
+          return { message: { customType: "plan-mode-context", content: text.unselected, display: false } };
         }
       });
       pi.on("session_start", async (_event, ctx) => {
         if (pi.getFlag("plan") === true)
           planModeEnabled = true;
         const entries = ctx.sessionManager.getEntries();
-        const planModeEntry = entries.filter((e) => e.type === "custom" && e.customType === "plan-mode").pop();
-        if (planModeEntry?.data) {
-          planModeEnabled = planModeEntry.data.enabled ?? planModeEnabled;
-          todoItems = planModeEntry.data.todos ?? todoItems;
-          executionMode = planModeEntry.data.executing ?? executionMode;
-          toolsBeforePlanMode = planModeEntry.data.toolsBeforePlanMode ?? toolsBeforePlanMode;
+        const entry = entries.filter((e) => e.type === "custom" && e.customType === PLAN_MODE_ENTRY).pop();
+        if (entry?.data && typeof entry.data.enabled === "boolean") {
+          planModeEnabled = entry.data.enabled;
         }
-        if (planModeEntry !== undefined && executionMode && todoItems.length > 0) {
-          let executeIndex = -1;
-          for (let i = entries.length - 1;i >= 0; i--) {
-            const entry = entries[i];
-            if (entry.customType === "plan-mode-execute") {
-              executeIndex = i;
-              break;
-            }
-          }
-          const messages = [];
-          for (let i = executeIndex + 1;i < entries.length; i++) {
-            const entry = entries[i];
-            if (entry.type === "message" && isAssistantMessage(entry.message)) {
-              messages.push(entry.message);
-            }
-          }
-          markCompletedSteps(messages.map(getTextContent).join(`
-`), todoItems);
-        }
-        if (planModeEnabled)
-          enablePlanModeTools();
         updateStatus(ctx);
       });
     }
@@ -37835,8 +37503,8 @@ function installThinkingFold(host) {
 // src/header.ts
 import { matchesKey as matchesKey5, Text as Text13, visibleWidth as visibleWidth15 } from "@earendil-works/pi-tui";
 import { readFileSync as readFileSync21, statSync as statSync15 } from "node:fs";
-import { homedir as homedir15 } from "node:os";
-import { dirname as dirname23, join as join35, resolve as resolve19 } from "node:path";
+import { homedir as homedir16 } from "node:os";
+import { dirname as dirname23, join as join36, resolve as resolve20 } from "node:path";
 
 // src/subagent-card.ts
 import { truncateToWidth as truncateToWidth15, visibleWidth as visibleWidth13, wrapTextWithAnsi as wrapTextWithAnsi3 } from "@earendil-works/pi-tui";
@@ -38053,7 +37721,7 @@ function createSubagentCardComponent(details, options, theme) {
 
 // src/tool-view.ts
 import { mkdirSync as mkdirSync15, readFileSync as readFileSync20, writeFileSync as writeFileSync14 } from "node:fs";
-import { homedir as homedir14 } from "node:os";
+import { homedir as homedir15 } from "node:os";
 import { dirname as dirname22 } from "node:path";
 import { ToolExecutionComponent as ToolExecutionComponent2 } from "@earendil-works/pi-coding-agent";
 import { Box, Text as Text12, truncateToWidth as truncateToWidth16, visibleWidth as visibleWidth14 } from "@earendil-works/pi-tui";
@@ -38084,7 +37752,7 @@ function oneLine(text, max = MAX_ARG) {
 `);
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : multi ? `${flat} …` : flat;
 }
-function shortPath(p, home = homedir14(), platform = process.platform) {
+function shortPath(p, home = homedir15(), platform = process.platform) {
   if (!home)
     return p;
   const win = platform === "win32" || /^[A-Za-z]:[\\/]/.test(home);
@@ -38549,8 +38217,7 @@ function helpLines(registered = []) {
         { name: "/resume", description: "resume a different session" },
         { name: "/compact", description: "summarize the conversation to free up room" },
         { name: "/goal", description: "run a bounded autonomous goal: /goal <objective> [--steps N] [--minutes M]" },
-        { name: "/plan", description: "toggle plan mode: read-only exploration, then execute the plan" },
-        { name: "/plan-todos", description: "show the current plan progress" },
+        { name: "/plan", description: "toggle plan mode: plan first, writes blocked outside ~/.freepi/plan/" },
         { name: "/import", description: "continue a Claude Code, Codex or OpenCode session" },
         { name: "/help", description: "show this list" },
         { name: "/quit", description: "quit Freepi" }
@@ -38701,8 +38368,8 @@ function fitTail(text, cols) {
 }
 function gitBranch(cwd) {
   try {
-    for (let dir = resolve19(cwd);; dir = dirname23(dir)) {
-      const dotGit = join35(dir, ".git");
+    for (let dir = resolve20(cwd);; dir = dirname23(dir)) {
+      const dotGit = join36(dir, ".git");
       let st;
       try {
         st = statSync15(dotGit);
@@ -38711,10 +38378,10 @@ function gitBranch(cwd) {
       }
       if (st) {
         const pointer = st.isFile() ? /^gitdir: (.+)$/m.exec(readFileSync21(dotGit, "utf8"))?.[1]?.trim() : undefined;
-        const gitDir = st.isDirectory() ? dotGit : pointer ? resolve19(dir, pointer) : undefined;
-        if (!gitDir || !statSync15(join35(gitDir, "HEAD")).isFile())
+        const gitDir = st.isDirectory() ? dotGit : pointer ? resolve20(dir, pointer) : undefined;
+        if (!gitDir || !statSync15(join36(gitDir, "HEAD")).isFile())
           return;
-        const branch = /^ref: refs\/heads\/(.+)$/m.exec(readFileSync21(join35(gitDir, "HEAD"), "utf8"))?.[1]?.trim();
+        const branch = /^ref: refs\/heads\/(.+)$/m.exec(readFileSync21(join36(gitDir, "HEAD"), "utf8"))?.[1]?.trim();
         return branch === ".invalid" ? undefined : branch;
       }
       if (dirname23(dir) === dir)
@@ -38724,7 +38391,7 @@ function gitBranch(cwd) {
     return;
   }
 }
-function placeLine(cwd, branch, home = homedir15(), platform = process.platform) {
+function placeLine(cwd, branch, home = homedir16(), platform = process.platform) {
   const folder = shortPath(cwd, home, platform);
   return branch ? `${folder} (${branch})` : folder;
 }
@@ -38984,12 +38651,12 @@ function resolveFreePiScope(modelRuntime, providerName, modelIds, env = process.
 import { createHash as createHash14 } from "node:crypto";
 import { execFileSync as execFileSync2 } from "node:child_process";
 import { lstatSync as lstatSync14, readFileSync as readFileSync23, readlinkSync as readlinkSync2 } from "node:fs";
-import { join as join39 } from "node:path";
+import { join as join40 } from "node:path";
 
 // src/hive-guard.ts
 import { existsSync as existsSync21, lstatSync as lstatSync13, readdirSync as readdirSync11, readlinkSync, realpathSync as realpathSync15 } from "node:fs";
-import { homedir as homedir17 } from "node:os";
-import { basename as basename13, dirname as dirname25, isAbsolute as isAbsolute13, join as join38, relative as relative10, resolve as resolve20, sep as sep9 } from "node:path";
+import { homedir as homedir18 } from "node:os";
+import { basename as basename13, dirname as dirname25, isAbsolute as isAbsolute13, join as join39, relative as relative10, resolve as resolve21, sep as sep10 } from "node:path";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 
 // src/subagents.ts
@@ -39000,7 +38667,7 @@ import {
   SettingsManager
 } from "@earendil-works/pi-coding-agent";
 import { readFileSync as readFileSync22, writeFileSync as writeFileSync15 } from "node:fs";
-import { join as join36 } from "node:path";
+import { join as join37 } from "node:path";
 
 // src/subagent-tasks.ts
 import { decodeKittyPrintable as decodeKittyPrintable2, matchesKey as matchesKey6, truncateToWidth as truncateToWidth17, visibleWidth as visibleWidth16, wrapTextWithAnsi as wrapTextWithAnsi4 } from "@earendil-works/pi-tui";
@@ -39161,7 +38828,7 @@ var SEND_MESSAGE_TOOL = "send_message";
 var SUBMIT_PLAN_TOOL = "submit_plan";
 var CHECKLIST_TOOL = "checklist";
 var MAX_PARALLEL = 8;
-var MAX_SWARM = 16;
+var MAX_SWARM = 20;
 var SUBAGENT_RESULT_MAX_BYTES = 16 * 1024;
 var PREVIEW_MAX_CHARS = 4000;
 var TOOL_TRAIL = 8;
@@ -39187,7 +38854,7 @@ function canResumeOn(target, current, ids) {
 function subagentsAvailable(_modelId, hasCredit, isFreeUnlimited = false) {
   return hasCredit || isFreeUnlimited;
 }
-var SUBAGENT_CONCURRENCY = 4;
+var SUBAGENT_CONCURRENCY = 5;
 function subagentConcurrency(_modelId) {
   return SUBAGENT_CONCURRENCY;
 }
@@ -39418,7 +39085,7 @@ function createSubagentsExtension(opts) {
       const leadInbox = [];
       const tasks = [];
       let counter = 0;
-      const viewPath = opts.agentDir ? join36(opts.agentDir, "subagents-view") : undefined;
+      const viewPath = opts.agentDir ? join37(opts.agentDir, "subagents-view") : undefined;
       let hidden = false;
       try {
         hidden = viewPath !== undefined && readFileSync22(viewPath, "utf8").trim() === "hidden";
@@ -39983,8 +39650,8 @@ import {
   statSync as statSync16,
   writeFileSync as writeFileSync16
 } from "node:fs";
-import { homedir as homedir16, tmpdir as tmpdir3 } from "node:os";
-import { dirname as dirname24, join as join37 } from "node:path";
+import { homedir as homedir17, tmpdir as tmpdir3 } from "node:os";
+import { dirname as dirname24, join as join38 } from "node:path";
 var ERRNO_WORDS = { EACCES: "permission denied", EPERM: "operation not permitted", ENOENT: "not found", ENOSPC: "disk full", EROFS: "read-only file system" };
 function sandboxCause(err) {
   const e = err;
@@ -40030,7 +39697,7 @@ var TOOLCHAIN_ROOTS = [
   "Library/pnpm"
 ];
 function toolchainRoots(home, exists = existsSync20) {
-  return TOOLCHAIN_ROOTS.map((r) => join37(home, r)).filter((p) => exists(p));
+  return TOOLCHAIN_ROOTS.map((r) => join38(home, r)).filter((p) => exists(p));
 }
 var ENV_ALLOW = ["PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "COLORTERM", "TZ", "USER", "LOGNAME", "SHELL", "PI_PROVIDER", "PI_MODEL"];
 function under(path, dir) {
@@ -40048,10 +39715,10 @@ function sandboxEnv(base, o) {
   for (const k of ENV_ALLOW)
     if (base[k] !== undefined)
       env[k] = base[k];
-  env.PATH = [...o.developerDir ? [join37(o.developerDir, "usr/bin")] : [], ...o.pathPrefix ?? [], ...(base.PATH ?? "/usr/bin:/bin").split(":")].filter((p) => p.startsWith("/") && !under(p, o.project) && !under(realOrSelf(p), o.project)).join(":");
+  env.PATH = [...o.developerDir ? [join38(o.developerDir, "usr/bin")] : [], ...o.pathPrefix ?? [], ...(base.PATH ?? "/usr/bin:/bin").split(":")].filter((p) => p.startsWith("/") && !under(p, o.project) && !under(realOrSelf(p), o.project)).join(":");
   if (o.developerDir)
     env.DEVELOPER_DIR = o.developerDir;
-  env.HOME = join37(o.scratch, "home");
+  env.HOME = join38(o.scratch, "home");
   env.TMP = env.TEMP = o.scratch;
   env.TMPDIR = `${o.scratch}/`;
   env.BUN_OPTIONS = "--no-env-file";
@@ -40061,7 +39728,7 @@ function sandboxEnv(base, o) {
   env.GIT_CONFIG_COUNT = "1";
   env.GIT_CONFIG_KEY_0 = "credential.helper";
   env.GIT_CONFIG_VALUE_0 = "";
-  env.npm_config_cache = join37(o.scratch, "npm-cache");
+  env.npm_config_cache = join38(o.scratch, "npm-cache");
   env.FREEPI_HIVE_CALL = o.callId;
   return env;
 }
@@ -40124,7 +39791,7 @@ function scanProject(project, limit = SCAN_LIMIT2) {
         scan.overflow = true;
         break;
       }
-      const path = join37(dir, e.name);
+      const path = join38(dir, e.name);
       if (e.isSymbolicLink())
         continue;
       if (e.isDirectory()) {
@@ -40224,7 +39891,7 @@ function developerDir(o = {}) {
       continue;
     try {
       const real = realpath(c);
-      if (exists(join37(real, "usr/bin/git")))
+      if (exists(join38(real, "usr/bin/git")))
         return real;
     } catch {}
   }
@@ -40242,18 +39909,18 @@ function opensslFiles(o = {}) {
   const files = [];
   const dirs = [];
   for (const prefix of o.prefixes ?? ["/opt/homebrew", "/usr/local"]) {
-    const etc = join37(prefix, "etc");
+    const etc = join38(prefix, "etc");
     for (const name of list(etc)) {
       if (!/^openssl(@[0-9.]+)?$/.test(name))
         continue;
       for (const f of ["openssl.cnf", "ct_log_list.cnf", "cert.pem"])
-        if (exists(join37(etc, name, f)))
-          files.push(join37(etc, name, f));
-      if (exists(join37(etc, name, "certs")))
-        dirs.push(join37(etc, name, "certs"));
+        if (exists(join38(etc, name, f)))
+          files.push(join38(etc, name, f));
+      if (exists(join38(etc, name, "certs")))
+        dirs.push(join38(etc, name, "certs"));
     }
-    if (exists(join37(etc, "ca-certificates/cert.pem")))
-      files.push(join37(etc, "ca-certificates/cert.pem"));
+    if (exists(join38(etc, "ca-certificates/cert.pem")))
+      files.push(join38(etc, "ca-certificates/cert.pem"));
   }
   return { files, dirs };
 }
@@ -40297,8 +39964,8 @@ function buildMacProfile(i) {
     L.push(`(deny file-read* file-write* (literal ${sbString(s)}))`);
   for (const f of i.links)
     L.push(`(deny file-write* (literal ${sbString(f)}))`);
-  const guarded = new Set([i.project, join37(i.project, ".git"), ...i.nodeModules ?? []]);
-  for (const f of [...i.sockets, ...i.links, ...i.nodeModules ?? [], join37(i.project, ".git")]) {
+  const guarded = new Set([i.project, join38(i.project, ".git"), ...i.nodeModules ?? []]);
+  for (const f of [...i.sockets, ...i.links, ...i.nodeModules ?? [], join38(i.project, ".git")]) {
     for (let d = dirname24(f);d.length >= i.project.length && (d === i.project || d.startsWith(i.project + "/")); d = dirname24(d))
       guarded.add(d);
   }
@@ -40368,10 +40035,10 @@ function buildBwrapArgs(i) {
   a.push("--bind", i.scratch, i.scratch);
   for (const d of i.nodeModules)
     ro(d);
-  if (exists(join37(i.project, ".git/hooks")))
-    ro(join37(i.project, ".git/hooks"));
-  if (exists(join37(i.project, ".git/config")))
-    ro(join37(i.project, ".git/config"));
+  if (exists(join38(i.project, ".git/hooks")))
+    ro(join38(i.project, ".git/hooks"));
+  if (exists(join38(i.project, ".git/config")))
+    ro(join38(i.project, ".git/config"));
   for (const f of i.links)
     ro(f);
   for (const s of i.sockets)
@@ -40401,7 +40068,7 @@ function removeTree(path) {
         return;
       chmodSync4(p, 448);
       for (const e of readdirSync10(p))
-        walk(join37(p, e));
+        walk(join38(p, e));
     } catch {}
   };
   walk(path);
@@ -40428,7 +40095,7 @@ for arg in sys.argv[3:]:
 `;
 function createShellSandbox(deps = {}) {
   const platform = deps.platform ?? process.platform;
-  const home = deps.home ?? homedir16();
+  const home = deps.home ?? homedir17();
   const exec = deps.exec ?? defaultExec3;
   const launcher = deps.launcher ?? { sandbox: platform === "darwin" ? "/usr/bin/sandbox-exec" : "/usr/bin/bwrap", shell: "/bin/bash" };
   const stat = deps.launcherStat ?? statSync16;
@@ -40439,7 +40106,7 @@ function createShellSandbox(deps = {}) {
     if (deps.python !== undefined)
       return deps.python;
     const dev = platform === "darwin" ? macHost().developerDir : null;
-    return dev && existsSync20(join37(dev, "usr/bin/python3")) ? join37(dev, "usr/bin/python3") : null;
+    return dev && existsSync20(join38(dev, "usr/bin/python3")) ? join38(dev, "usr/bin/python3") : null;
   };
   let cached;
   function probe() {
@@ -40559,12 +40226,12 @@ function createShellSandbox(deps = {}) {
         return { ready: false, reason: "a folder in the project cannot be read, so it cannot be checked for sockets and hard links" };
       let scratch;
       try {
-        scratch = mkdtempSync2(join37(realpathSync14(tmpdir3()), "freepi-hive-"));
+        scratch = mkdtempSync2(join38(realpathSync14(tmpdir3()), "freepi-hive-"));
         const dir = scratch;
-        mkdirSync16(join37(dir, "home"));
-        mkdirSync16(join37(dir, "npm-cache"));
-        const emptyFile = join37(dir, "empty");
-        const marker = join37(dir, "call.fd");
+        mkdirSync16(join38(dir, "home"));
+        mkdirSync16(join38(dir, "npm-cache"));
+        const emptyFile = join38(dir, "empty");
+        const marker = join38(dir, "call.fd");
         writeFileSync16(emptyFile, "", { mode: 292 });
         const roots = toolchainRoots(home);
         const mac = platform === "darwin";
@@ -40674,7 +40341,7 @@ var SAFE_READ_TOOLS = ["read", "grep", "find", "ls"];
 var ALWAYS_ASK = ["codemode", "tool_search", "find_skill", FUSION_PLAN_TOOL, WEB_SEARCH_TOOL_NAME, DOCS_LOOKUP_TOOL_NAME, STACK_TOOL_NAME, ...BG_TOOL_NAMES];
 var CLASSIFIED = ["bash", "write", "edit"];
 var SECRET_BASENAME = SECRET_NAME_PATTERNS.map((p) => new RegExp(`^(?:${p})$`, "i"));
-var SECRET_HOME_DIRS = [".ssh", ".aws", join38(".config", "freepi"), ".free-pi"];
+var SECRET_HOME_DIRS = [".ssh", ".aws", join39(".config", "freepi"), ".free-pi"];
 var SECRET_IN_TEXT = /(?:^|[\s"'=:/\\])\.env(?:\.[\w.-]+)?(?=$|[\s"';|&)])|\.pem\b|\bid_(?:rsa|dsa|ecdsa|ed25519)|\.ssh\b|\.aws\b|\.config[\\/]freepi|\.free-pi\b/;
 var BASH_DENY = [
   [/\brm\s+(?:-\S+\s+)*(?:\/|~|\$HOME)\*?(?:\s|$)/, "destructive command"],
@@ -40685,7 +40352,7 @@ var BASH_DENY = [
 ];
 var INSTRUCTION_OR_HOST_RUN_NAMES = ["agents.override.md", "agents.md", "claude.md", "package.json", "makefile", ".envrc"];
 function protectedByName(rel) {
-  const segs = rel.split(sep9).map((x) => x.toLowerCase());
+  const segs = rel.split(sep10).map((x) => x.toLowerCase());
   if (INSTRUCTION_OR_HOST_RUN_NAMES.includes(segs[segs.length - 1]))
     return true;
   if (segs.includes(".pi") || segs.includes(".agents"))
@@ -40697,7 +40364,7 @@ function protectedLinkTargets(root, limit) {
   const note = (link) => {
     let target;
     try {
-      target = resolve20(dirname25(link), readlinkSync(link));
+      target = resolve21(dirname25(link), readlinkSync(link));
     } catch {
       return;
     }
@@ -40707,7 +40374,7 @@ function protectedLinkTargets(root, limit) {
       out.push(real);
   };
   for (const entry of [".git/hooks", ".git/config"]) {
-    const link = join38(root, entry);
+    const link = join39(root, entry);
     try {
       if (lstatSync13(link).isSymbolicLink())
         note(link);
@@ -40726,7 +40393,7 @@ function protectedLinkTargets(root, limit) {
     for (const entry of entries) {
       if (++seen > limit)
         return null;
-      const path = join38(dir, entry.name);
+      const path = join39(dir, entry.name);
       if (entry.isSymbolicLink()) {
         if (protectedByName(relative10(root, path)))
           note(path);
@@ -40776,17 +40443,17 @@ function resolveLikePi2(raw, cwd, home, platform) {
   if (p === "~")
     p = home;
   else if (p.startsWith("~/") || platform === "win32" && p.startsWith("~\\"))
-    p = join38(home, p.slice(2));
+    p = join39(home, p.slice(2));
   if (/^file:\/\//.test(p))
     p = fileURLToPath6(p);
-  return resolve20(cwd, p);
+  return resolve21(cwd, p);
 }
 function realpathDeepest(p) {
   let current = p;
   const rest = [];
   for (;; ) {
     try {
-      return join38(realpathSync15(current), ...rest.reverse());
+      return join39(realpathSync15(current), ...rest.reverse());
     } catch {
       try {
         lstatSync13(current);
@@ -40802,13 +40469,13 @@ function realpathDeepest(p) {
 }
 function isInside2(root, target) {
   const rel = relative10(root, target);
-  return rel === "" || rel !== ".." && !rel.startsWith(`..${sep9}`) && !isAbsolute13(rel);
+  return rel === "" || rel !== ".." && !rel.startsWith(`..${sep10}`) && !isAbsolute13(rel);
 }
 function isSecret(target, home) {
   if (SECRET_BASENAME.some((re) => re.test(basename13(target))))
     return true;
   return SECRET_HOME_DIRS.some((dir) => {
-    const lexical = join38(home, dir);
+    const lexical = join39(home, dir);
     return isInside2(lexical, target) || isInside2(realpathDeepest(lexical) ?? lexical, target);
   });
 }
@@ -40842,12 +40509,12 @@ function scanForSecret(dir) {
       if (SECRET_BASENAME.some((re) => re.test(entry.name)))
         return entry.name;
       if (entry.isSymbolicLink()) {
-        const name = linkSecretName(join38(current, entry.name));
+        const name = linkSecretName(join39(current, entry.name));
         if (name !== null)
           return name;
       }
       if (entry.isDirectory())
-        queue.push(join38(current, entry.name));
+        queue.push(join39(current, entry.name));
     }
   }
   return "no";
@@ -40927,7 +40594,7 @@ function createClassifier(opts) {
 }
 async function decideToolCall(event, opts) {
   const { toolName: tool, input } = event;
-  const home = opts.home ?? homedir17();
+  const home = opts.home ?? homedir18();
   const ask = (reason) => ({ action: "ask", reason, summary: summarize2(tool, input) });
   if (event.parentToolCallId)
     return ask("nested call made by another tool");
@@ -41053,7 +40720,7 @@ function worktreeSnapshot(g) {
       const status = entry.slice(0, 2);
       if (status[0] === "R" || status[0] === "C")
         i++;
-      files.set(entry.slice(3), `${status}:${fingerprint(join39(root, entry.slice(3)))}`);
+      files.set(entry.slice(3), `${status}:${fingerprint(join40(root, entry.slice(3)))}`);
     }
     return { files, head: runGit2(g, "rev-parse", "HEAD")?.trim() };
   } catch (e) {
@@ -42800,7 +42467,7 @@ var sameKey = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 // src/project-trust.ts
 import { createInterface as createInterface2 } from "node:readline/promises";
-import { resolve as resolve21 } from "node:path";
+import { resolve as resolve22 } from "node:path";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "@earendil-works/pi-coding-agent";
 var PROJECT_TRUST_PROMPT = "This folder has project settings for Freepi (.pi/ or .agents/skills), which can run code such as MCP servers and extensions. Trust this folder? [y/N] ";
 async function decideProjectTrust(cwd, agentDir, deps) {
@@ -42845,7 +42512,7 @@ function savedYes(agentDir, cwd) {
   }
 }
 function projectTrustForCwd(cwd, launch, agentDir) {
-  if (resolve21(cwd) === resolve21(launch.cwd))
+  if (resolve22(cwd) === resolve22(launch.cwd))
     return launch.trusted;
   return savedYes(agentDir, cwd);
 }
@@ -43977,9 +43644,9 @@ ${CHOICE_RULES}` : agentRulesFor(opts.costArm), ...shellLine ? [shellLine] : []]
   };
 }
 function getSessionDir(cwd, agentDir) {
-  const resolvedCwd = resolve22(cwd);
+  const resolvedCwd = resolve23(cwd);
   const safePath = `--${resolvedCwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
-  return join40(resolve22(agentDir), "sessions", safePath);
+  return join41(resolve23(agentDir), "sessions", safePath);
 }
 async function findLatestSession(cwd, sessionDir, api = SessionManager3) {
   const infos = await api.list(cwd, sessionDir);
@@ -44570,7 +44237,7 @@ function createRealSpawn(io = { spawnSyncImpl: spawnSync5 }) {
 // src/relaunch.ts
 import { existsSync as existsSync23, mkdtempSync as mkdtempSync3, rmSync as rmSync9, statSync as statSync18 } from "node:fs";
 import { constants as osConstants, tmpdir as tmpdir4 } from "node:os";
-import { join as join41 } from "node:path";
+import { join as join42 } from "node:path";
 function applyRelaunchCwd(env, chdir = (d) => process.chdir(d), isDir = (p) => {
   try {
     return statSync18(p).isDirectory();
@@ -44619,11 +44286,11 @@ async function relaunchViaNpx(latest, deps) {
   const childEnv = npmChildEnv(env, deps.execPath, deps.cwd, deps.homedir, deps.platform);
   let readyDir;
   try {
-    readyDir = (deps.mkdtemp ?? mkdtempSync3)(join41(tmpdir4(), "free-pi-relaunch-"));
+    readyDir = (deps.mkdtemp ?? mkdtempSync3)(join42(tmpdir4(), "free-pi-relaunch-"));
   } catch {
     return;
   }
-  const readyFile = join41(readyDir, "started");
+  const readyFile = join42(readyDir, "started");
   try {
     deps.log(`Updating Freepi to ${target}…`);
     return await new Promise((resolve) => {
@@ -44677,8 +44344,8 @@ import { SessionManager as SessionManager4 } from "@earendil-works/pi-coding-age
 
 // src/starter.ts
 import { existsSync as existsSync24 } from "node:fs";
-import { homedir as homedir18 } from "node:os";
-import { join as join42 } from "node:path";
+import { homedir as homedir19 } from "node:os";
+import { join as join43 } from "node:path";
 var STARTER_EXPERIMENT = "first_session_starter";
 var STARTER_PROJECT = [
   {
@@ -44726,12 +44393,12 @@ var STARTER_HEADER_PROJECT = "Not sure where to start? Press 1, 2 or 3 to send o
 var STARTER_HEADER_EMPTY = "This folder is empty. Press 1, 2 or 3 to start with one of these, or any other key to skip:";
 var STARTER_HEADER_GENERAL = "Not sure where to start? Press 1, 2 or 3 to start with one of these, or any other key to skip:";
 function getStarterMarkerPath(agentDir = getFreePiAgentDir()) {
-  return join42(agentDir, "starter-shown");
+  return join43(agentDir, "starter-shown");
 }
 function starterShownBefore(agentDir) {
   return existsSync24(getStarterMarkerPath(agentDir));
 }
-function starterChoices(cwd = process.cwd(), home = homedir18()) {
+function starterChoices(cwd = process.cwd(), home = homedir19()) {
   switch (classifyFolder(cwd, home)) {
     case "project":
       return STARTER_PROJECT;
@@ -44759,12 +44426,12 @@ function parseStarterKey(raw, count) {
 // src/model-list-cache.ts
 import { createHash as createHash15 } from "node:crypto";
 import { mkdirSync as mkdirSync18, readFileSync as readFileSync24, writeFileSync as writeFileSync18 } from "node:fs";
-import { join as join43 } from "node:path";
+import { join as join44 } from "node:path";
 var ListSchema = ClientVersionResponseSchema.pick({ models: true, fusion: true });
 var STALE_LIST_NOTE = "Could not refresh the model list, so this is the last saved one. Prices may have changed.";
 var NO_LIST_NOTE = "Could not load the full model list. Restart Freepi to try again.";
 var MAX_AGE_MS = 24 * 3600000;
-var cachePath = (agentDir) => join43(agentDir, "model-list-cache.json");
+var cachePath = (agentDir) => join44(agentDir, "model-list-cache.json");
 function accountKeySegment(jwt) {
   if (!jwt)
     return "";
@@ -45898,7 +45565,7 @@ ${HELP_TEXT2}`);
     baseUrl,
     prepareImport: ({ source, jwt, model }) => prepareStartupImport({
       cwd: process.cwd(),
-      home: homedir19(),
+      home: homedir20(),
       baseUrl,
       jwt,
       model,
@@ -45925,11 +45592,11 @@ ${HELP_TEXT2}`);
         onDreamNudgeShown: () => markDreamNudged(agentDir, cwd)
       });
     },
-    hasImportableSession: async () => (await listFolderSessions({ cwd: process.cwd(), home: homedir19(), limit: 1 })).length > 0,
-    importHint: (latestFreePi) => startupImportHint({ cwd: process.cwd(), home: homedir19(), now: new Date, latestFreePi }),
+    hasImportableSession: async () => (await listFolderSessions({ cwd: process.cwd(), home: homedir20(), limit: 1 })).length > 0,
+    importHint: (latestFreePi) => startupImportHint({ cwd: process.cwd(), home: homedir20(), now: new Date, latestFreePi }),
     prepareSwitchIn: ({ jwt, model }) => prepareSwitchInOffer({
       cwd: process.cwd(),
-      home: homedir19(),
+      home: homedir20(),
       agentDir,
       baseUrl,
       jwt,
@@ -45948,13 +45615,13 @@ ${HELP_TEXT2}`);
     fetchVideoCatalog: (baseUrl, jwt) => fetchVideoCatalog({ baseUrl, getToken: () => jwt }),
     log: (message) => console.log(message),
     checkClientVersion: (baseUrl, cliVersion, jwt) => checkClientVersion(baseUrl, cliVersion, fetch, jwt),
-    startGravityPixel: (jwt) => startGravityPixel(jwt, join44(dirname27(agentDir), "gravity")),
+    startGravityPixel: (jwt) => startGravityPixel(jwt, join45(dirname27(agentDir), "gravity")),
     relaunchLatest: (latest, onSkip, opts) => relaunchViaNpx(latest, {
       env: process.env,
       argv: opts?.argv ?? process.argv.slice(2),
       platform: process.platform,
       cwd: process.cwd(),
-      homedir: homedir19(),
+      homedir: homedir20(),
       execPath: process.execPath,
       autoUpdateEnabled: () => readAutoUpdate(getConfigPath()),
       spawn: (cmd, args, opts) => spawn15(cmd, args, opts),
