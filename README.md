@@ -22,7 +22,7 @@ npx -y free-pi-cli@latest
 Or install globally once and run it by name:
 
 ```bash
-npm install -g free-pi-cli
+npm i -g github:zyvor-official/free-pi-cli
 free-pi-cli
 ```
 
