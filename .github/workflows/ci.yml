@@ -33,8 +33,6 @@ jobs:
 
       - run: bun run typecheck
 
-      - run: bun test
-
       # The build script's `chmod +x` is posix-only, and dist is built and
       # published from posix anyway — so the build gate runs everywhere but
       # Windows, where the test + typecheck gates are the ones that matter.

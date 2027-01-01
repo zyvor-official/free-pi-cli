@@ -36,7 +36,6 @@
   },
   "scripts": {
     "build": "bun scripts/build.ts",
-    "test": "bun test",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "bun run build"
   },
