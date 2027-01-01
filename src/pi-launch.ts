@@ -81,6 +81,7 @@ import { createSourceQuestionExtension } from "./source-question";
 import { createSecondTaskHintExtension } from "./second-task-hint";
 import { buyCredits, checkBigTurnInput, createFreePiCommandsExtension, createGuestLoginExtension, installImportHandler, installLoginHandler, installLogoutHandler } from "./commands";
 import { createCheckpointsExtension, type CheckpointsController } from "./checkpoints";
+import { createPlanModeExtension } from "./plan-mode";
 import { createGoalModeBridge } from "./goal-mode";
 import { getToolModePath } from "./paths";
 import { installModelPicker, orderPicker, setPickerBalanceRefresh, setPickerBuyAction, setPickerEntries } from "./model-picker";
@@ -1123,6 +1124,7 @@ export function buildRuntimeOptions(
   const extensionFactories = [
     // First: a tool call made while tools are off is refused before any other guard asks the user about it.
     createToolsOffExtension(toolsSwitch),
+    createPlanModeExtension(),
     providerExtension,
     ...(models.some((m) => m.id === ULTRAFAST_CATALOG_ID)
       ? [createUltrafastExtension(models.find((m) => m.id === ULTRAFAST_CATALOG_ID))]
