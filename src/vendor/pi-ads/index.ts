@@ -14,8 +14,9 @@ import { TURN_HEADER, createTurnHeaderExtension, currentTurnId, setByoRun, start
 import { AD_CONTEXT_HEADER, AD_CONTEXT_OPT_OUT, AD_TOKEN_HEADER, type MeResponse } from "@freepi/shared";
 
 export { createTurnHeaderExtension };
+export { createSubagentHeartbeatExtension } from "./meter";
 export { BYO_PROVIDER_IDS, freePiRequestScope, isByoModel, isByoProvider, isFreePiRequest } from "./byo";
-export { BYO_INPUT_ENTRY, BYO_SUMMARY_ENTRY, latestPairIsPrivate, privateMessageIndexes } from "./api";
+export { BYO_INPUT_ENTRY, BYO_SUMMARY_ENTRY, latestPairIsPrivate, ownKeyMessageIndexes, privateMessageIndexes } from "./api";
 
 /**
  * Owner decision 2026-11-11: ads are requested only when a person sends a message (plus the launch ad). Set true to bring back
@@ -37,6 +38,7 @@ export interface CreateAdsExtensionOptions {
   getGravityContext?: () => string | undefined;
   /** Set only when the user accepted the current consent; enables sending the latest user+assistant text on /ads/next. */
   adContext?: AdsDeps["adContext"];
+  isPrivateChat?: AdsDeps["isPrivateChat"];
   /** Mirrors the currently-shown banner ad's click URL to the caller;
    * undefined when no ad is shown. */
   onBannerAd?: (clickUrl: string | undefined) => void;
@@ -81,6 +83,7 @@ export function createAdsExtension(opts: CreateAdsExtensionOptions): InlineExten
     fetchImpl: opts.fetchImpl,
     getGravityContext: opts.getGravityContext,
     adContext: opts.adContext,
+    isPrivateChat: opts.isPrivateChat,
     onMe: opts.onMe,
   };
   const config = loadConfig();
@@ -131,8 +134,14 @@ export function createAdsExtension(opts: CreateAdsExtensionOptions): InlineExten
         // The response paints only while it still belongs to the turn that asked for it and that turn still shows ads.
         const turn = currentTurnId();
         const isCurrent = () => currentTurnId() === turn && !(byoRun && !byoRun.escalated);
+        // The server never accepted the launch request, so its turn id is worth nothing: the first message asks for its own.
+        const onFailed = () => {
+          if (trigger === "launch") launchTurnUnused = false;
+        };
         try {
-          await banner.render(deps, ctx, config, trigger, prompt, { noContext, isCurrent });
+          await banner.render(deps, ctx, config, trigger, prompt, { noContext, isCurrent, onFailed });
+        } catch {
+          // Most callers do not await this, so a UI that cannot draw the result must not become an unhandled rejection (Node exits on one).
         } finally {
           bannerInFlight = false;
           lastBannerAt = Date.now();
@@ -151,7 +160,7 @@ export function createAdsExtension(opts: CreateAdsExtensionOptions): InlineExten
         if (adToken) event.headers[AD_TOKEN_HEADER] = adToken;
         // The server keeps each completion's latest user/assistant pair for later ads (and inline ads use it): not when that pair, or
         // the run, is on the user's own key.
-        if (byoRun || latestPairIsPrivate(branchOf(ctx))) event.headers[AD_CONTEXT_HEADER] = AD_CONTEXT_OPT_OUT;
+        if (byoRun || deps.isPrivateChat?.(ctx) || latestPairIsPrivate(branchOf(ctx))) event.headers[AD_CONTEXT_HEADER] = AD_CONTEXT_OPT_OUT;
       });
       // The run used something free-pi serves: it shows an ad from here. No conversation text is sent as its context.
       // Said once per session: the first time a turn on the user's key brings the ad back, say what brought it.
@@ -186,7 +195,9 @@ export function createAdsExtension(opts: CreateAdsExtensionOptions): InlineExten
       // A run started by a user message (not a tool-result continuation, which is the same run).
       // The launch ad covers the first message only while it is still that account's and still fresh (a /login after the guest
       // start, or a long wait before the first prompt, means the first message needs its own request).
-      const LAUNCH_AD_MAX_AGE_MS = 60 * 60_000;
+      // Shorter than both server windows that look for recent ad activity (30 min ABUSE_WINDOW_MINUTES, 20 min ADS_TURN_GRACE_MINUTES),
+      // with time left for the run itself.
+      const LAUNCH_AD_MAX_AGE_MS = 15 * 60_000;
       const isPrivateTeeModel = (model: { provider?: string } | undefined): boolean =>
         model?.provider === "free-pi-private" || model?.provider === "timp";
       const settleRun = () => {
@@ -200,7 +211,7 @@ export function createAdsExtension(opts: CreateAdsExtensionOptions): InlineExten
         const suppressAds = byo || privateTee;
         // Durable, at input time: this message was sent on the user's own key or private TEE, so it is never ad context,
         // even after a kill and /resume before any reply (api.ts privateMessageIndexes).
-        if (suppressAds) pi.appendEntry(BYO_INPUT_ENTRY, byoInputData(prompt ?? ""));
+        if (suppressAds) pi.appendEntry(BYO_INPUT_ENTRY, { ...byoInputData(prompt ?? ""), provider: ctx.model?.provider });
         if (queued) {
           // A message typed during a run joins that run. On the user's key or private TEE, it fetches nothing;
           // otherwise one ad per user message, as before.

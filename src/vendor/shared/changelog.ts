@@ -11,6 +11,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_HIGHLIGHTS: ChangelogEntry[] = [
   {
+    version: "0.6.51",
+    highlights: [
+      "Ultra Private no longer stops after your first message to ask about your own key.",
+      "A private chat never goes to another model unless you choose to keep its history when you switch.",
+      "New: /private-tools off turns the model's tools off, so it can only chat.",
+    ],
+  },
+  {
+    version: "0.6.50",
+    highlights: [
+      "Long conversations keep going: when one gets too long, Freepi shortens it and sends your message again by itself, in Goal Mode too.",
+      "Long runs with subagents are no longer paused by mistake for not showing ads.",
+      "Sign-in works again on Windows with Node 23 and early Node 24, and on Android (Termux).",
+    ],
+  },
+  {
     version: "0.6.49",
     highlights: [
       "A clearer /model: your free and premium credits on top, the cheapest models first, and a plain explanation of each model.",

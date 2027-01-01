@@ -34,18 +34,18 @@ if (err) {
 }
 var argv = process.argv.slice(2);
 if (argv.length === 1 && ["--version", "-v", "--help", "-h", "help"].includes(argv[0])) {
-  const { HELP_TEXT, versionLine } = await import("./chunk-ck6gg6y7.js");
+  const { HELP_TEXT, versionLine } = await import("./chunk-q3ap755e.js");
   console.log(argv[0] === "--version" || argv[0] === "-v" ? versionLine() : HELP_TEXT);
   process.exit(0);
 }
-var { verifySdkInstall, formatBrokenInstallError, missingModuleDetail } = await import("./chunk-7sx5tpg1.js");
+var { verifySdkInstall, formatBrokenInstallError, missingModuleDetail } = await import("./chunk-r67cb7tn.js");
 var installErr = verifySdkInstall();
 if (installErr) {
   console.error(installErr);
   process.exit(1);
 }
 try {
-  await import("./chunk-wpv2vx1a.js");
+  await import("./chunk-w47maqg2.js");
 } catch (loadErr) {
   const detail = missingModuleDetail(loadErr);
   if (detail) {

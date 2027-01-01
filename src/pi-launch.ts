@@ -14,7 +14,7 @@ import {
   UserMessageComponent,
 } from "@earendil-works/pi-coding-agent";
 import { Spacer, visibleWidth } from "@earendil-works/pi-tui";
-import { BYO_PROVIDER_IDS, createAdsExtension, createTurnHeaderExtension, isByoProvider, isFreePiRequest } from "@freepi/pi-ads";
+import { BYO_PROVIDER_IDS, createAdsExtension, createSubagentHeartbeatExtension, createTurnHeaderExtension, isByoProvider, isFreePiRequest } from "@freepi/pi-ads";
 import { realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { adOptOutHeaders, buildDirectTimpProviderConfig, buildProviderConfig, webSearchAdHeaders, completionsBaseUrl, DEFENSE_PROVIDER_NAME, HTTP_IDLE_TIMEOUT_MS, MODEL_ID, PRIVATE_PROVIDER_NAME, PROVIDER_NAME, SAFE_TOOLS, splitCatalogModels, TIMP_PROVIDER_NAME, type CatalogModel } from "./provider";
@@ -22,7 +22,8 @@ import { startTimpE2eeProxy, type TimpE2eeProxyHandle, type TimpModelTarget } fr
 import { TIMP_MAINNET_DEFAULTS } from "./timp-mainnet-defaults";
 import { approvedTimpModels, defaultTimpModel, formatUsdcMicro } from "./timp";
 import { startDirectTimpBridge, type DirectTimpBridgeHandle } from "./timp-proxy";
-import { createPrivateModeGuardExtension } from "./private-mode-guard";
+import { createSubagentToolsOffExtension, createToolsOffExtension, createToolsOffPromptExtension } from "./tools-off";
+import { allEntries, createPrivateGate, createPrivateModeGuardExtension, hasUnreleasedPrivateHistory, isPrivateChat, type PrivateGate } from "./private-mode-guard";
 import { createUsageToolExtension, USAGE_TOOL_NAME } from "./usage-tool";
 import { createStackToolExtension, STACK_TOOL_NAME } from "./stack-tool";
 import { createImageToolExtension, IMAGE_TOOL_NAME } from "./image-tool";
@@ -59,12 +60,6 @@ import {
   updateResumeSkipReason,
   type UpdateResumeState,
 } from "./update-resume-on-426";
-import {
-  AUTO_COMPACT_ON_PROMPT_CAP,
-  createAutoCompactOnPromptCapExtension,
-  handleAutoCompactTurnError,
-  type AutoCompactState,
-} from "./auto-compact-on-prompt-cap";
 import { fetchExactLatestVersion } from "./update-check";
 import { blockUpdateMessage, detectInstallMethod } from "./update-message";
 import { createUpgradeNoticeExtension } from "./upgrade-notice";
@@ -245,11 +240,6 @@ export interface LaunchOptions {
   updateResume?: UpdateResumeState;
   /** Treatment of no_serving_recovery from /client-version. Missing = control. */
   noServingRecovery?: boolean;
-  /**
-   * Auto-compact once on prompt-size-cap / overflow 400. Unset = experiment off
-   * (today's path, no extra extension). Mutable report is filled in here.
-   */
-  autoCompactOnPromptCap?: AutoCompactState;
   /** Local loopback TIMP-E2EE-v2 blind-proxy handle when private TEE models are enabled. */
   timpProxy?: TimpE2eeProxyHandle;
   /** Local loopback direct trustless TIMP bridge (`timp` provider, Base USDC wallet). */
@@ -260,6 +250,8 @@ export interface LaunchOptions {
   revertPrivateModel?: (model: unknown, persist: boolean) => Promise<void>;
   /** Clears chat history via runtime.newSession() and switches to `targetModel` (Ultra Private leave guard). */
   clearSessionAndSelectModel?: (targetModel: unknown, clearedNotice?: string) => Promise<boolean>;
+  /** Refuses model requests that would carry private history elsewhere (launchPi sets it). */
+  privateGate?: PrivateGate;
 }
 
 /** The models to register + scope the picker to: the server catalog when it
@@ -529,6 +521,8 @@ export interface RuntimeBuildOptions {
   /** Names of every extension this distro will load — the property SB1's structural test asserts on. */
   extensionNames: string[];
   tools: readonly string[];
+  /** What each subagent session loads. */
+  subagentExtensionsFor: (subSessionId: string) => InlineExtension[];
 }
 
 /**
@@ -677,6 +671,8 @@ export function buildRuntimeOptions(
   // and the x-freepi-subagent header, so every request they make is attributed and gated by the server.
   // No adContext (opted out or no current consent): tell the server so it keeps no copy of the conversation for ads.
   const optOutHeader = adOptOutHeaders(opts.adContext);
+  /** /private-tools: shared by the lead and its subagents. */
+  const toolsSwitch = { off: false };
   const registerProviders = (pi: ExtensionAPI, sid: string, extraHeaders?: Record<string, string>) => {
     pi.registerProvider(PROVIDER_NAME, buildProviderConfig(opts.baseUrl, auth.getJwt(), sid, models, PROVIDER_NAME, { ...optOutHeader, ...extraHeaders }));
     const defense = defenseModelsFor(opts);
@@ -694,7 +690,7 @@ export function buildRuntimeOptions(
       );
     }
     const directTimp = directTimpModelsFor();
-    if (opts.directTimpBridge && directTimp.length > 0 && !extraHeaders?.["x-freepi-subagent"]) {
+    if (opts.directTimpBridge && directTimp.length > 0) {
       pi.registerProvider(
         TIMP_PROVIDER_NAME,
         buildDirectTimpProviderConfig(opts.directTimpBridge.baseUrl, opts.directTimpBridge.localToken, directTimp),
@@ -744,6 +740,8 @@ export function buildRuntimeOptions(
     clientVersion: CLI_VERSION,
     getGravityContext: opts.getGravityContext,
     adContext: opts.adContext,
+    // From the session itself: the launch ad is asked for before the privacy guard has seen a reopened chat.
+    isPrivateChat: (ctx) => hasUnreleasedPrivateHistory(allEntries(ctx.sessionManager)),
     // A turn on the user's own key shows no ads, unless it also uses something free-pi serves (subagents, server tools).
     freePiTools: FREE_PI_SERVER_TOOLS,
     onByoTurn: (provider) => void postByoTurn({ baseUrl: opts.baseUrl, getToken: () => auth.getJwt(), provider }),
@@ -812,6 +810,7 @@ export function buildRuntimeOptions(
 
   // look_at_image: sends one project image (or pasted clipboard image) to a server-side vision model; the answer comes back as text.
   const visionToolExtension: InlineExtension = createVisionToolExtension({
+    privateGate: opts.privateGate,
     baseUrl: opts.baseUrl,
     getToken: () => auth.getJwt(),
     allowedRoots: [defaultPasteCacheDir(opts.agentDir)],
@@ -886,21 +885,6 @@ export function buildRuntimeOptions(
       };
     }
   }
-  if (opts.autoCompactOnPromptCap && !opts.autoCompactOnPromptCap.report) {
-    const compactState = opts.autoCompactOnPromptCap;
-    compactState.report = (event, extra) =>
-      reportExperiment({
-        baseUrl: opts.baseUrl,
-        jwt: auth.getJwt(),
-        experiment: AUTO_COMPACT_ON_PROMPT_CAP,
-        event,
-        extra: {
-          ...(extra?.reason ? { reason: extra.reason } : {}),
-          ...(extra?.trigger ? { trigger: extra.trigger } : {}),
-          ...(extra?.latency_ms !== undefined ? { latency_ms: extra.latency_ms } : {}),
-        },
-      });
-  }
   const limitTracker = createActiveLimitTracker();
   const errorNoticeExtension: InlineExtension = createErrorNoticeExtension({
     limitTracker,
@@ -937,14 +921,6 @@ export function buildRuntimeOptions(
     openModelPicker: (ctx) => {
       ctx.ui.notify("Pick another model with /model.", "info");
     },
-    onPromptCapOrOverflow: opts.autoCompactOnPromptCap
-      ? (ctx, env) =>
-          handleAutoCompactTurnError({
-            ctx,
-            envelope: env,
-            state: opts.autoCompactOnPromptCap!,
-          })
-      : undefined,
     extraNotice: (env) => {
       const session = opts.refillCard;
       if (!session || typeof env.remaining_credits_today !== "number") return undefined;
@@ -1054,6 +1030,7 @@ export function buildRuntimeOptions(
   const hiveRoom = { open: false };
   const remoteState = { remoteTurn: false, attached: false };
   const hiveExtension: InlineExtension = createHiveExtension({
+    privateGate: opts.privateGate,
     baseUrl: opts.baseUrl,
     getToken: () => auth.getJwt(),
     knownTools: allowedTools,
@@ -1077,11 +1054,34 @@ export function buildRuntimeOptions(
         arm: () => opts.choiceArm ?? null,
         headless: !(tty.stdin && tty.stdout),
         isRoomOpen: () => hiveRoom.open || remoteState.remoteTurn,
+        isPrivate: (provider) => isPrivateChat(opts.privateGate, provider),
       })
     : undefined;
 
   // 2026-11-05: in-process subagents. A subagent session gets only the provider (with the subagent header),
   // a tool guard limited to its own tools, and the bash/read aliases (which also keep the hive sandbox in force).
+  // A subagent's model turns count toward the account's /me ratio on the server, so they send /me as the lead's turns do.
+  const subagentHeartbeat = createSubagentHeartbeatExtension({ baseUrl: opts.baseUrl, getToken: () => auth.getJwt() });
+  const subagentExtensionsFor = (subSessionId: string): InlineExtension[] => [
+    createSubagentToolsOffExtension(toolsSwitch),
+    { name: "free-pi-subagent-provider", factory: (pi: ExtensionAPI) => registerProviders(pi, subSessionId, { "x-freepi-subagent": "1" }) },
+    // A subagent's requests belong to the parent's current user message: same x-turn-id.
+    createTurnHeaderExtension(),
+    subagentHeartbeat,
+    createToolGuardExtension({
+      baseUrl: opts.baseUrl,
+      getToken: () => auth.getJwt(),
+      allowedTools: [...SAFE_TOOLS, SEND_MESSAGE_TOOL, SUBMIT_PLAN_TOOL, CHECKLIST_TOOL],
+      agentDir: opts.agentDir,
+    }),
+    createToolAliasesExtension({ sandbox: shellSandbox, shell, background: false }),
+    // No error-notice in a child (no UI, no offers); only the non-retryable limit rewrite, so walls pi cannot
+    // out-wait (hourly_ceiling, daily_cap, rolling_cap, cap_hit, concurrent_session) are not sent 4 times (#2100).
+    createNoRetryLimitExtension(),
+    createReasoningStallExtension({ notify: false }),
+    createLoopGuardExtension({ subagent: true, terminal: false }),
+    createToolsOffPromptExtension(toolsSwitch), // last: see its comment
+  ];
   const subagentsExtension: InlineExtension = createSubagentsExtension({
     sessionId,
     agentDir: opts.agentDir,
@@ -1108,24 +1108,9 @@ export function buildRuntimeOptions(
         backend: opts.keyBackend ?? noKeyBackend(),
         freePi: freePiEndpoint(opts),
         secretShield: opts.secretShield,
+        privateGate: opts.privateGate,
       }),
-    extensionsFor: (subSessionId) => [
-      { name: "free-pi-subagent-provider", factory: (pi: ExtensionAPI) => registerProviders(pi, subSessionId, { "x-freepi-subagent": "1" }) },
-      // A subagent's requests belong to the parent's current user message: same x-turn-id.
-      createTurnHeaderExtension(),
-      createToolGuardExtension({
-        baseUrl: opts.baseUrl,
-        getToken: () => auth.getJwt(),
-        allowedTools: [...SAFE_TOOLS, SEND_MESSAGE_TOOL, SUBMIT_PLAN_TOOL, CHECKLIST_TOOL],
-        agentDir: opts.agentDir,
-      }),
-      createToolAliasesExtension({ sandbox: shellSandbox, shell, background: false }),
-      // No error-notice in a child (no UI, no offers); only the non-retryable limit rewrite, so walls pi cannot
-      // out-wait (hourly_ceiling, daily_cap, rolling_cap, cap_hit, concurrent_session) are not sent 4 times (#2100).
-      createNoRetryLimitExtension(),
-      createReasoningStallExtension({ notify: false }),
-      createLoopGuardExtension({ subagent: true, terminal: false }),
-    ],
+    extensionsFor: subagentExtensionsFor,
   });
 
   // Closed list — SB1's structural test fails if a future edit
@@ -1136,6 +1121,8 @@ export function buildRuntimeOptions(
   // extension turns `codemode` on when one connects, and the model reaches
   // MCP tools through codemode scripts (every call still passes the guard).
   const extensionFactories = [
+    // First: a tool call made while tools are off is refused before any other guard asks the user about it.
+    createToolsOffExtension(toolsSwitch),
     providerExtension,
     ...(models.some((m) => m.id === ULTRAFAST_CATALOG_ID)
       ? [createUltrafastExtension(models.find((m) => m.id === ULTRAFAST_CATALOG_ID))]
@@ -1175,6 +1162,15 @@ export function buildRuntimeOptions(
     createToolOutcomesExtension(),
     createCostExperimentExtension(opts.costArm),
     toolGuardExtension,
+    // Before the commands extension: its input handlers may compact or ask about cost, so the privacy question comes first.
+    createPrivateModeGuardExtension({
+      gate: opts.privateGate,
+      modelLabel: (m) => headerModelName(opts, m) ?? m.name ?? m.id ?? "previous model",
+      revertModel: opts.revertPrivateModel,
+      clearSessionAndSelectModel: opts.clearSessionAndSelectModel,
+      buyCredits: (ctx) =>
+        buyCredits({ baseUrl: opts.baseUrl, getToken: () => auth.getJwt() }, ctx),
+    }),
     commandsExtension,
     // Run input confirmations before expanding /skill: so declining a turn
     // restores the user's command without fetching or pasting the guide.
@@ -1199,7 +1195,6 @@ export function buildRuntimeOptions(
     // Reacts to a compaction that failed at the token cap (retries once with a brevity instruction)
     // or on a model limit/credit refusal (temporarily compacts on a free model, then restores).
     createCompactFallbackExtension({ freeModels: () => compactFreeModels(opts), limitTracker }),
-    ...(opts.autoCompactOnPromptCap ? [createAutoCompactOnPromptCapExtension({ state: opts.autoCompactOnPromptCap })] : []),
     createLoopGuardExtension({
       terminal: tty.stdin && tty.stdout,
       shouldResetOnInput: (event) => !goalBridge.consumeAutonomousInput(event),
@@ -1228,13 +1223,7 @@ export function buildRuntimeOptions(
     createSecondTaskHintExtension({ agentDir: opts.agentDir, enabled: Boolean(opts.showSecondTaskHint) }) as InlineExtension,
     ...(opts.guest ? [createGuestNotesExtension({ isGuest: () => auth.isGuest() }) as InlineExtension] : []),
     createSecretShieldExtension(opts.secretShield),
-    createPrivateModeGuardExtension({
-      modelLabel: (m) => headerModelName(opts, m) ?? m.name ?? m.id ?? "previous model",
-      revertModel: opts.revertPrivateModel,
-      clearSessionAndSelectModel: opts.clearSessionAndSelectModel,
-      buyCredits: (ctx) =>
-        buyCredits({ baseUrl: opts.baseUrl, getToken: () => auth.getJwt() }, ctx),
-    }),
+    createToolsOffPromptExtension(toolsSwitch), // after every extension that edits the system prompt
     // Last: its tool_call handler runs only for calls no guard above refused (a BYO run becomes an ad run there).
     adsExtension.toolGate,
   ];
@@ -1264,6 +1253,7 @@ export function buildRuntimeOptions(
       appendSystemPromptOverride: (base) => [...base, choiceOn ? `${agentRulesFor(opts.costArm)}\n${CHOICE_RULES}` : agentRulesFor(opts.costArm), ...(shellLine ? [shellLine] : [])],
     },
     extensionNames: extensionFactories.map((e) => (e as { name: string }).name),
+    subagentExtensionsFor,
     tools: [...SDK_TOOLS, ...(choiceOn ? [ASK_USER_TOOL_NAME] : []), ...(videoToolExtension ? [VIDEO_TOOL_NAME, RESUME_VIDEO_TOOL_NAME] : [])],
   };
 }
@@ -1660,6 +1650,7 @@ export async function launchPi(opts: LaunchOptions): Promise<string> {
   installSessionResilience();
   const cwd = process.cwd();
   const sessionDir = getSessionDir(cwd, opts.agentDir);
+  opts.privateGate ??= createPrivateGate();
   const auth = opts.sessionAuth ?? createSessionAuth({ jwt: opts.jwt, guest: Boolean(opts.guest) });
   // create_video and resume_video register only when the server enables video for this signed-in
   // account (feature flag + FAL key; a guest is always off) AND the model catalog comes back.
@@ -1761,6 +1752,7 @@ export async function launchPi(opts: LaunchOptions): Promise<string> {
       backend: keyBackend,
       freePi: freePiEndpoint(opts),
       secretShield: opts.secretShield,
+      privateGate: opts.privateGate,
     });
     const services = await createAgentSessionServices({
       cwd: rtCwd,

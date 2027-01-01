@@ -4,7 +4,10 @@
 // must resolve (realpath) inside the project folder, the file must be a PNG,
 // JPEG or WebP by magic bytes, and at most 5 MiB. Errors come back as text,
 // never thrown. cost_usd stays in `details`, out of model context.
+import type { PrivateGate } from "./private-mode-guard";
+import { isPrivateProvider } from "./provider";
 import { mediaType, readLocalMediaBytes } from "./local-media";
+import { sameFile } from "./safe-file";
 import { closeSync, constants, fstatSync, openSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { ExtensionAPI, InlineExtension } from "@earendil-works/pi-coding-agent";
@@ -15,6 +18,8 @@ import { createImageCard } from "./image-card";
 export const VISION_TOOL_NAME = "look_at_image";
 
 export interface CreateVisionToolOptions {
+  /** Refuses the upload while the chat holds private history the user has not chosen to send. */
+  privateGate?: PrivateGate;
   baseUrl: string;
   getToken: () => string | Promise<string>;
   fetchImpl?: typeof fetch;
@@ -100,8 +105,7 @@ export function load(cwd: string, path: string, fs: VisionFs = realFs, extraRoot
     const real = fs.realpathSync(target);
     if (realRoots.every((r) => outside(r, real))) return { ok: false, text: OUTSIDE };
     const st = fs.fstatSync(fd);
-    const at = fs.statSync(real);
-    if (st.dev !== at.dev || st.ino !== at.ino) return { ok: false, text: OUTSIDE };
+    if (!sameFile(fs.fstatSync(fd, { bigint: true }), fs.statSync(real, { bigint: true }))) return { ok: false, text: OUTSIDE };
     // A swap between the first stat and the open is caught by the dev/ino
     // check; this second type check covers a swap to a non-regular file.
     if (!st.isFile()) return { ok: false, text: `${path} is not a file.` };
@@ -139,6 +143,7 @@ export function createVisionToolExtension(opts: CreateVisionToolOptions): Inline
         async execute(_id, params, signal, _onUpdate, ctx) {
           const img = load(opts.cwd ?? process.cwd(), params.path, realFs, opts.allowedRoots ?? []);
           if (!img.ok) return fail(img.text);
+          const provider = (ctx as { model?: { provider?: string } } | undefined)?.model?.provider;
           // Natively multimodal models can inspect the image directly without a server /tools/vision round-trip.
           const modelInput = (ctx as { model?: { input?: readonly string[] } } | undefined)?.model?.input;
           if (Array.isArray(modelInput) && modelInput.includes("image")) {
@@ -156,6 +161,10 @@ export function createVisionToolExtension(opts: CreateVisionToolOptions): Inline
               ],
               details: { ok: true, native: true, path: params.path },
             };
+          }
+          // The vision model is not the private one, and the question is written from the private chat.
+          if (isPrivateProvider(provider) || opts.privateGate?.refusal(provider)) {
+            return fail("This image was not sent because the chat is private. Do not call look_at_image again in this chat.");
           }
           try {
             const timeout = AbortSignal.timeout(TIMEOUT_MS);

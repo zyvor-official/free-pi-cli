@@ -38,6 +38,15 @@ const stub = () => {
 };
 
 describe("look_at_image", () => {
+  test.each(["free-pi-private", "timp"])("%s: nothing is uploaded from a private chat", async (provider) => {
+    const s = stub();
+    const { tool, cwd } = setup(s.f);
+    writeFileSync(join(cwd, "a.png"), PNG);
+    const r = await tool.execute("id", { path: "a.png", question: "What is here?" }, undefined, undefined, { model: { provider, input: ["text"] } });
+    expect(s.calls).toHaveLength(0);
+    expect(r.content[0]!.text).toContain("not sent because the chat is private");
+  });
+
   test("is allowed and registers one tool with guidelines", () => {
     const { tools, tool } = setup(stub().f);
     expect(ALLOWED_TOOL_NAMES).toContain("look_at_image");
@@ -257,7 +266,6 @@ describe("look_at_image stats before it opens", () => {
     const target = join(realpathSync(cwd), "a.png");
     // The stat before open sees a regular file; the descriptor the open gets
     // back is then a non-regular file (the simulated FIFO swap).
-    const realStat = statSync(target);
     let flags: number | string | undefined;
     const fs: VisionFs = {
       ...real,
@@ -265,7 +273,7 @@ describe("look_at_image stats before it opens", () => {
         flags = f;
         return openSync(p, f as number);
       }) as typeof openSync,
-      fstatSync: ((_fd: number) => ({ ...realStat, isFile: () => false })) as unknown as typeof fstatSync,
+      fstatSync: ((_fd: number, o?: { bigint: true }) => ({ ...statSync(target, o), isFile: () => false })) as unknown as typeof fstatSync,
     };
     expect(load(cwd, "a.png", fs)).toEqual({ ok: false, text: "a.png is not a file." });
     expect(typeof flags).toBe("number");

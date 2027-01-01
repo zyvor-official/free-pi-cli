@@ -2,7 +2,7 @@
 // package.json
 var package_default = {
   name: "free-pi-cli",
-  version: "0.6.49",
+  version: "0.6.51",
   description: "Free AI coding agent for your terminal. Ads and a daily free allowance pay for the models; sign in with GitHub and run npx free-pi-cli.",
   keywords: [
     "coding agent",
