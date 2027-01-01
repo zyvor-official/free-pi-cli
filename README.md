@@ -10,6 +10,8 @@ Freepi is a coding agent with free hosted model access. Signed-in CLI users get 
 
 Requires **Node 22.15 or newer** (23.8+ on the Current line; `/reverse-engineer-anything` requires Node 22.19+, 24.11+, or 26+). The command is `free-pi-cli`.
 
+> **Build zyvor-official.** Fork ini butuh kunci lisensi Zyvor. Set `ZYVOR_LICENSE_KEY=<kunci>` atau tulis kuncinya ke `~/.free-pi/zyvor-license` (mode 600). Tanpa kunci, CLI menolak jalan — jadi clone mentah tidak bisa dipakai.
+
 ### macOS & Linux
 
 Run directly with zero install:

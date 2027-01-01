@@ -32,6 +32,12 @@ if (err) {
   console.error(err);
   process.exit(1);
 }
+var { zyvorLicenseError } = await import("./chunk-aark1tkq.js");
+var licenseErr = await zyvorLicenseError();
+if (licenseErr) {
+  console.error(licenseErr);
+  process.exit(1);
+}
 var argv = process.argv.slice(2);
 if (argv.length === 1 && ["--version", "-v", "--help", "-h", "help"].includes(argv[0])) {
   const { HELP_TEXT, versionLine } = await import("./chunk-q3ap755e.js");
