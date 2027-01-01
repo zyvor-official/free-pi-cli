@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {
   CLI_VERSION
-} from "./chunk-3hf2paxs.js";
+} from "./chunk-ysfnjvqb.js";
 
 // src/self-update.ts
 import { homedir as homedir2 } from "node:os";
@@ -5832,6 +5832,17 @@ var ALL_PLANS = [...SUBSCRIPTION_PLANS, API_PLAN, ...LEGACY_PLANS];
 var AD_FREE_PLAN_IDS = SUBSCRIPTION_PLANS.filter((p) => p.adFree).map((p) => p.id);
 // src/vendor/shared/changelog.ts
 var CHANGELOG_HIGHLIGHTS = [
+  {
+    version: "0.6.53",
+    highlights: ["Ultra Private now shows a waiting animation, because private answers arrive all at once."]
+  },
+  {
+    version: "0.6.52",
+    highlights: [
+      "Codes can now give credits for one model only. That model uses them first.",
+      "/remote now reconnects by itself after a network drop."
+    ]
+  },
   {
     version: "0.6.51",
     highlights: [

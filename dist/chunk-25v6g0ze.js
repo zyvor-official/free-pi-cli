@@ -2,8 +2,8 @@
 import {
   detectInstallMethod,
   brokenInstallMessage
-} from "./chunk-4phscd1t.js";
-import"./chunk-3hf2paxs.js";
+} from "./chunk-ff1hh29t.js";
+import"./chunk-ysfnjvqb.js";
 
 // src/install-check.ts
 import { existsSync, readFileSync, realpathSync } from "node:fs";

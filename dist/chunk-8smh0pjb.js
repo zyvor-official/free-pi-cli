@@ -78,14 +78,14 @@ import {
   startBackgroundSelfUpdate,
   detectInstallMethod,
   blockUpdateMessage
-} from "./chunk-4phscd1t.js";
+} from "./chunk-ff1hh29t.js";
 import {
   CLI_VERSION
-} from "./chunk-3hf2paxs.js";
+} from "./chunk-ysfnjvqb.js";
 import {
   HELP_TEXT2,
   versionLine2
-} from "./chunk-ea68k1tz.js";
+} from "./chunk-rb32qaqa.js";
 import {
   rewriteResumeCommand,
   reportHerdrDisplayName,
@@ -8148,7 +8148,7 @@ function dropPixelSignalHandlers() {
     process.removeListener("newListener", onNew);
   };
 }
-function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-34v828j8.js")) {
+function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-g9c7j0na.js")) {
   if (env.FREEPI_NO_GRAVITY_PIXEL === "1")
     return;
   const userId = userIdFromJwt(jwt);
@@ -15615,6 +15615,10 @@ function colorFlags(opts) {
 function fgRgb(rgb, text) {
   return `\x1B[38;2;${rgb[0]};${rgb[1]};${rgb[2]}m${text}\x1B[39m`;
 }
+function gradientRgb(t) {
+  const at = (i) => Math.round(GRAD_START[i] + (GRAD_END[i] - GRAD_START[i]) * t);
+  return [at(0), at(1), at(2)];
+}
 function statusBullet(kind, opts) {
   const { trueColor, noColor } = colorFlags(opts);
   const glyph = kind === "running" ? "◐" : kind === "done" ? "●" : kind === "error" ? "✗" : "✓";
@@ -15649,9 +15653,7 @@ function renderGradientBar(pct, width = 18, opts) {
   let out = "";
   for (let i = 0;i < filled; i++) {
     const t = w > 1 ? i / (w - 1) : 1;
-    const r = Math.round(GRAD_START[0] + (GRAD_END[0] - GRAD_START[0]) * t);
-    const g = Math.round(GRAD_START[1] + (GRAD_END[1] - GRAD_START[1]) * t);
-    const b = Math.round(GRAD_START[2] + (GRAD_END[2] - GRAD_START[2]) * t);
+    const [r, g, b] = gradientRgb(t);
     out += `\x1B[38;2;${r};${g};${b}m━`;
   }
   if (filled > 0)
@@ -15660,6 +15662,22 @@ function renderGradientBar(pct, width = 18, opts) {
     out += fgRgb(TRACK_RGB, "━".repeat(w - filled));
   }
   return out;
+}
+function pulseFrames(cells = 7, opts) {
+  const { trueColor, noColor } = colorFlags(opts);
+  const last = cells - 1;
+  return Array.from({ length: last * 2 }, (_, step) => {
+    const head = step <= last ? step : last * 2 - step;
+    return Array.from({ length: cells }, (_, i) => {
+      const distance = Math.abs(i - head);
+      const glyph = distance === 0 ? "●" : distance === 1 ? "•" : "·";
+      if (noColor)
+        return glyph;
+      if (distance > 1)
+        return trueColor ? fgRgb(MUTED_RGB, glyph) : `\x1B[90m${glyph}\x1B[39m`;
+      return trueColor ? fgRgb(gradientRgb(i / last), glyph) : `\x1B[36m${glyph}\x1B[39m`;
+    }).join("");
+  });
 }
 function formatMediaProgress(label, pct, statusText, opts) {
   const { trueColor, noColor } = colorFlags(opts);
@@ -37964,11 +37982,12 @@ function component(rows, theme, pad) {
   return new ToolRows(rows, theme, pad);
 }
 var empty = new ToolRows([], { fg: (_c, t) => t }, 0);
+var WHOLE_WAIT_CELLS = 7;
 function fmtSeconds(s) {
   const n = Math.max(0, Math.floor(s));
   return n < 60 ? `${n}s` : `${Math.floor(n / 60)}m ${n % 60}s`;
 }
-function formatWorkingPhase(phase, now = Date.now()) {
+function formatWorkingPhase(phase, now = Date.now(), columns = process.stdout.columns || 80) {
   const elapsedSec = Math.max(0, Math.floor((now - phase.startedAt) / 1000));
   if (phase.kind === "working") {
     const base = `Working · ${fmtSeconds(elapsedSec)}`;
@@ -37977,6 +37996,14 @@ function formatWorkingPhase(phase, now = Date.now()) {
   if (phase.kind === "waiting_model") {
     const base = `Waiting for model · ${fmtSeconds(elapsedSec)}`;
     return elapsedSec >= 30 ? `${base} (slow response — Esc to cancel)` : base;
+  }
+  if (phase.kind === "waiting_whole") {
+    const room = columns - WHOLE_WAIT_CELLS - 7;
+    const full = `Private answers can't stream. Yours arrives all at once · ${fmtSeconds(elapsedSec)}`;
+    const cancel = `${full} · Esc to cancel`;
+    if (elapsedSec >= 30 && cancel.length <= room)
+      return cancel;
+    return full.length <= room ? full : `Full answer at once · ${fmtSeconds(elapsedSec)}`;
   }
   if (phase.kind === "streaming") {
     return `Writing response · ${fmtSeconds(elapsedSec)}`;
@@ -37987,7 +38014,7 @@ function formatWorkingPhase(phase, now = Date.now()) {
 }
 var toolCountText = (n) => `· ${plural2(n, "tool call")}`;
 var activeMode = () => "compact";
-function registerToolView(pi, modePath) {
+function registerToolView(pi, modePath, answersWhole) {
   let mode = readToolMode(modePath);
   activeMode = () => mode;
   let count = 0;
@@ -38087,7 +38114,17 @@ function registerToolView(pi, modePath) {
   let phase;
   let activeUi;
   let lastWorkingMessage;
+  let wholeWaitShown = false;
+  const showWholeWait = (on) => {
+    if (on === wholeWaitShown)
+      return;
+    wholeWaitShown = on;
+    try {
+      activeUi?.setWorkingIndicator?.(on ? { frames: pulseFrames(WHOLE_WAIT_CELLS), intervalMs: 110 } : undefined);
+    } catch {}
+  };
   const stopTimer = () => {
+    showWholeWait(false);
     if (timer)
       clearInterval(timer);
     timer = undefined;
@@ -38098,6 +38135,7 @@ function registerToolView(pi, modePath) {
   const pushPhase = () => {
     if (!phase || !activeUi?.setWorkingMessage)
       return;
+    showWholeWait(phase.kind === "waiting_whole");
     try {
       const next = formatWorkingPhase(phase);
       if (next === lastWorkingMessage)
@@ -38121,16 +38159,23 @@ function registerToolView(pi, modePath) {
     timer = setInterval(pushPhase, 1000);
     timer.unref?.();
   });
-  pi.on("before_provider_request", () => {
+  pi.on("before_provider_request", (_e, ctx) => {
     if (!activeUi)
       return;
-    phase = { kind: "waiting_model", startedAt: Date.now() };
+    const model = ctx?.model;
+    phase = { kind: model && answersWhole?.(model.id, model.provider) ? "waiting_whole" : "waiting_model", startedAt: Date.now() };
     pushPhase();
   });
   pi.on("message_update", () => {
     if (!activeUi || phase?.kind === "streaming" || phase?.kind === "tool")
       return;
     phase = { kind: "streaming", startedAt: Date.now() };
+    pushPhase();
+  });
+  pi.on("message_end", (e) => {
+    if (phase?.kind !== "waiting_whole" || e.message.role !== "assistant")
+      return;
+    phase = { kind: "working", startedAt: Date.now() };
     pushPhase();
   });
   pi.on("tool_execution_start", (e) => {
@@ -38406,7 +38451,7 @@ function createHeaderExtension(opts) {
     name: "free-pi-header",
     factory(pi) {
       if (opts.toolModePath)
-        registerToolView(pi, opts.toolModePath);
+        registerToolView(pi, opts.toolModePath, opts.answersWhole);
       pi.registerCommand("help", {
         description: "List every Freepi command.",
         handler: async (_args, ctx) => ctx.ui.notify(helpLines(pi.getCommands().filter((c) => c.source === "extension")).join(`
@@ -43017,6 +43062,9 @@ function privateModelsFor(opts, env = process.env) {
     }
   ];
 }
+function answersWhole(opts, model) {
+  return model.provider === PRIVATE_PROVIDER_NAME && privateModelsFor(opts).some((m) => m.id === model.id && !m.timp_stream_supported);
+}
 function timpTargetsFor(models) {
   return models.filter((m) => Boolean(m.timp_enclave_url)).map((m) => ({
     modelId: m.id,
@@ -43430,6 +43478,7 @@ function buildRuntimeOptions(opts, sessionId, onLogin) {
     deferredInitialMessage: opts.updateOffer ? opts.initialMessage : undefined,
     backgroundUpdate: opts.backgroundUpdate,
     toolModePath: getToolModePath(opts.agentDir),
+    answersWhole: (id, provider) => answersWhole(opts, { id, provider }),
     modelNameFor: (id, provider) => headerModelName(opts, { id, provider })
   });
   const todoToolExtension = createTodoToolExtension();

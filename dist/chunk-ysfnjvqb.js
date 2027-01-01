@@ -2,7 +2,7 @@
 // package.json
 var package_default = {
   name: "free-pi-cli",
-  version: "0.6.51",
+  version: "0.6.53",
   description: "Free AI coding agent for your terminal. Ads and a daily free allowance pay for the models; sign in with GitHub and run npx free-pi-cli.",
   keywords: [
     "coding agent",
@@ -38,6 +38,7 @@ var package_default = {
   },
   scripts: {
     build: "bun scripts/build.ts",
+    test: "bun test",
     typecheck: "tsc --noEmit",
     prepublishOnly: "bun run build"
   },
