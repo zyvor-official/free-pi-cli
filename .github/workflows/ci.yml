@@ -2,8 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # The repo's default branch is `master`; `main` is kept so a renamed or
+    # mirrored branch still runs the checks.
+    branches: [master, main]
   pull_request:
+  workflow_dispatch:
 
 # Read-only: this workflow only builds and tests. Nothing here writes to the
 # repo, so the default broader token is more authority than the job needs.
