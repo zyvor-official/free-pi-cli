@@ -88,7 +88,7 @@ export function subagentsAvailable(_modelId: string | undefined, hasCredit: bool
   return hasCredit || isFreeUnlimited;
 }
 
-/** 1 lead + 5 subagents = 6 agents max per parent session. */
+/** The server admits up to 4 parallel subagents of one parent session on premium credit. */
 export const SUBAGENT_CONCURRENCY = 5;
 export function subagentConcurrency(_modelId: string | undefined): number {
   return SUBAGENT_CONCURRENCY;

@@ -1,9 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": [
-      "ES2022"
-    ],
+    "lib": ["ES2022"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
@@ -12,24 +10,13 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
-    "types": [
-      "bun",
-      "node"
-    ],
+    "types": ["bun", "node"],
     "baseUrl": ".",
     "paths": {
-      "@freepi/shared": [
-        "./src/vendor/shared/index.ts"
-      ],
-      "@freepi/shared/*": [
-        "./src/vendor/shared/*.ts"
-      ],
-      "@freepi/pi-ads": [
-        "./src/vendor/pi-ads/index.ts"
-      ]
+      "@freepi/shared": ["./src/vendor/shared/index.ts"],
+      "@freepi/shared/*": ["./src/vendor/shared/*.ts"],
+      "@freepi/pi-ads": ["./src/vendor/pi-ads/index.ts"]
     }
   },
-  "include": [
-    "src/**/*.ts"
-  ]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }

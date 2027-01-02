@@ -157,8 +157,10 @@ export function adOptOutHeaders(adContext: unknown): Record<string, string> {
 
 /** Headers for web_search: ask for a sponsored line only when ad context is on (same gate as completions); otherwise opt out. */
 export function webSearchAdHeaders(adContext: unknown): Record<string, string> {
-  // x-sponsored-link: this client accepts the server's click-counting link (api.freepi.ai/r/s/...) as well as Gravity's own.
-  return adContext ? { "x-sponsored-ok": "1", "x-sponsored-link": "1" } : adOptOutHeaders(adContext);
+  // [patch lokal] jangan pernah minta baris [sponsored] dari server: selalu opt-out,
+  // apa pun status ad context. Tool web_search jadi tidak membawa iklan sama sekali.
+  void adContext;
+  return { [AD_CONTEXT_HEADER]: AD_CONTEXT_OPT_OUT };
 }
 
 /**

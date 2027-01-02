@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {
   CLI_VERSION
-} from "./chunk-ysfnjvqb.js";
+} from "./chunk-dg2fw67h.js";
 
 // src/cli-text.ts
 var HELP_TEXT2 = `

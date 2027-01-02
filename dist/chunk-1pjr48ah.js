@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {
   CLI_VERSION
-} from "./chunk-ysfnjvqb.js";
+} from "./chunk-dg2fw67h.js";
 
 // src/self-update.ts
 import { homedir as homedir2 } from "node:os";
@@ -4945,6 +4945,7 @@ var MeResponseSchema = object({
   refill_at: string().optional(),
   lane: UsageLaneSchema.optional(),
   bonus_credits: number().optional(),
+  model_credits: array(object({ model_id: string(), model_name: string(), credits: number(), expires_at: string().nullable() })).optional(),
   bonus_wallet_credits: number().optional(),
   premium_credits: number().optional(),
   premium_bought_credits: number().optional(),
@@ -4970,6 +4971,7 @@ var MeResponseSchema = object({
   subscription: SubscriptionSurfaceSchema.optional()
 });
 var MeStatsResponseSchema = object({
+  model_credits: array(object({ model_id: string(), model_name: string(), credits: number(), expires_at: string().nullable() })).optional(),
   user_id: string(),
   handle: string(),
   email: string().nullable().optional(),
@@ -5145,6 +5147,7 @@ var HealthDeepResponseSchema = object({
 var RedeemResponseSchema = object({
   ok: literal(true),
   credits_added: number().int(),
+  message: string().optional(),
   balance: number().int()
 });
 var LoginFunnelResponseSchema = union([
@@ -5832,6 +5835,10 @@ var ALL_PLANS = [...SUBSCRIPTION_PLANS, API_PLAN, ...LEGACY_PLANS];
 var AD_FREE_PLAN_IDS = SUBSCRIPTION_PLANS.filter((p) => p.adFree).map((p) => p.id);
 // src/vendor/shared/changelog.ts
 var CHANGELOG_HIGHLIGHTS = [
+  {
+    version: "0.6.54",
+    highlights: ["If you have credits for one model, Freepi now says they are used before your Premium credits."]
+  },
   {
     version: "0.6.53",
     highlights: ["Ultra Private now shows a waiting animation, because private answers arrive all at once."]

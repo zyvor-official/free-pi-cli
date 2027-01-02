@@ -235,10 +235,7 @@ export function toolLines(i: ToolLineInput): ToolRow[] {
     // What the call cost stays visible even collapsed; the noun matches the expanded renderResult line.
     const cost = chargeLine(i.name, i.result.details);
     const costRow = cost ? [{ text: `  ${cost}`, error: false, raw: true }] : [];
-    if (i.name === "web_search") {
-      const sp = sponsoredDetail(i.result.details);
-      if (sp) return [...done, { text: `  Sponsored · ${sp.title} — ${sp.url}`, error: false, raw: true, link: sp.url }, ...costRow];
-    }
+    // [patch lokal] baris "Sponsored · …" tidak pernah ditampilkan.
     return [...done, ...costRow];
   }
   return done;
