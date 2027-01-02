@@ -45,7 +45,7 @@ if (installErr) {
   process.exit(1);
 }
 try {
-  await import("./chunk-42xr033q.js");
+  await import("./chunk-1n3vh4dm.js");
 } catch (loadErr) {
   const detail = missingModuleDetail(loadErr);
   if (detail) {

@@ -8148,7 +8148,7 @@ function dropPixelSignalHandlers() {
     process.removeListener("newListener", onNew);
   };
 }
-function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-z4z5td7c.js")) {
+function startGravityPixel(jwt, storageDir, env = process.env, load = () => import("./chunk-c3amj8p9.js")) {
   if (env.FREEPI_NO_GRAVITY_PIXEL === "1")
     return;
   const userId = userIdFromJwt(jwt);
@@ -42807,6 +42807,7 @@ import { closeSync as closeSync10, existsSync as existsSync22, mkdirSync as mkdi
 import { dirname as dirname26 } from "node:path";
 var SESSION_MANAGER_PATCHED = Symbol.for("free-pi.session-manager-resilience");
 var EXTENSION_RUNNER_PATCHED = Symbol.for("free-pi.extension-runner-resilience");
+var SESSION_USAGE_GUARD_PATCHED = Symbol.for("free-pi.session-usage-guard");
 function createResilienceNotifier() {
   let sink;
   const shown = new Set;
@@ -42967,11 +42968,78 @@ function patchExtensionRunnerPrototype(proto, notifier = defaultNotifier) {
     }
   };
 }
+var ZERO_USAGE = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }
+};
+function hasUsage(value) {
+  if (typeof value !== "object" || value === null)
+    return false;
+  const usage = value;
+  if (typeof usage.input !== "number" || typeof usage.output !== "number")
+    return false;
+  if (typeof usage.cacheRead !== "number" || typeof usage.cacheWrite !== "number")
+    return false;
+  const cost = usage.cost;
+  return typeof cost === "object" && cost !== null && typeof cost.total === "number";
+}
+function sanitizeEntry(entry) {
+  if (typeof entry !== "object" || entry === null)
+    return entry;
+  const record = entry;
+  if (record.type !== "message")
+    return entry;
+  const message = record.message;
+  if (typeof message !== "object" || message === null)
+    return entry;
+  const msg = message;
+  if (msg.role !== "assistant" || hasUsage(msg.usage))
+    return entry;
+  return { ...entry, message: { ...message, usage: { ...ZERO_USAGE } } };
+}
+function patchSessionManagerUsageGuard(proto) {
+  const p = proto;
+  if (p[SESSION_USAGE_GUARD_PATCHED])
+    return;
+  if (typeof p.getEntries !== "function")
+    return;
+  p[SESSION_USAGE_GUARD_PATCHED] = true;
+  const cache = new WeakMap;
+  const sanitizeAll = (entries) => {
+    if (!Array.isArray(entries))
+      return entries;
+    return entries.map((entry) => {
+      if (typeof entry !== "object" || entry === null)
+        return entry;
+      const hit = cache.get(entry);
+      if (hit !== undefined)
+        return hit;
+      const safe = sanitizeEntry(entry);
+      cache.set(entry, safe);
+      return safe;
+    });
+  };
+  const origGetEntries = p.getEntries;
+  p.getEntries = function() {
+    return sanitizeAll(origGetEntries.call(this));
+  };
+  const origGetBranch = p.getBranch;
+  if (typeof origGetBranch === "function") {
+    p.getBranch = function() {
+      return sanitizeAll(origGetBranch.call(this));
+    };
+  }
+}
 function installSessionResilience(opts) {
   if (opts?.onNotice) {
     defaultNotifier.setNoticeSink(opts.onNotice);
   }
   patchSessionManagerPrototype(SessionManager2.prototype, defaultNotifier);
+  patchSessionManagerUsageGuard(SessionManager2.prototype);
   patchExtensionRunnerPrototype(ExtensionRunner.prototype, defaultNotifier);
 }
 

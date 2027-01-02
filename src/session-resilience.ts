@@ -15,6 +15,7 @@ import { dirname } from "node:path";
 
 const SESSION_MANAGER_PATCHED = Symbol.for("free-pi.session-manager-resilience");
 const EXTENSION_RUNNER_PATCHED = Symbol.for("free-pi.extension-runner-resilience");
+const SESSION_USAGE_GUARD_PATCHED = Symbol.for("free-pi.session-usage-guard");
 
 type NoticeSink = (message: string) => void;
 
@@ -213,10 +214,82 @@ export function patchExtensionRunnerPrototype(
   };
 }
 
+// Older transcripts, imported sessions and free-pi's own session writers can persist an assistant
+// message with no `usage` block. pi's footer sums usage over every assistant entry and throws on a
+// missing one ("Cannot read properties of undefined (reading 'input')"), which kills the whole TUI
+// the moment such a session is opened. Fill in a zero usage block for the entries that are read,
+// without touching the stored transcript: the original entry object is never mutated.
+const ZERO_USAGE = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
+function hasUsage(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const usage = value as { input?: unknown; output?: unknown; cacheRead?: unknown; cacheWrite?: unknown; cost?: unknown };
+  if (typeof usage.input !== "number" || typeof usage.output !== "number") return false;
+  if (typeof usage.cacheRead !== "number" || typeof usage.cacheWrite !== "number") return false;
+  const cost = usage.cost as { total?: unknown } | undefined;
+  return typeof cost === "object" && cost !== null && typeof cost.total === "number";
+}
+
+function sanitizeEntry(entry: unknown): unknown {
+  if (typeof entry !== "object" || entry === null) return entry;
+  const record = entry as { type?: unknown; message?: unknown };
+  if (record.type !== "message") return entry;
+  const message = record.message;
+  if (typeof message !== "object" || message === null) return entry;
+  const msg = message as { role?: unknown; usage?: unknown };
+  if (msg.role !== "assistant" || hasUsage(msg.usage)) return entry;
+  return { ...(entry as object), message: { ...(message as object), usage: { ...ZERO_USAGE } } };
+}
+
+export interface EntryReaderLike {
+  getEntries(): unknown[];
+  getBranch?(): unknown[];
+}
+
+export function patchSessionManagerUsageGuard(proto: object): void {
+  const p = proto as Record<symbol, boolean> & Partial<EntryReaderLike>;
+  if (p[SESSION_USAGE_GUARD_PATCHED]) return;
+  if (typeof p.getEntries !== "function") return;
+  p[SESSION_USAGE_GUARD_PATCHED] = true;
+
+  const cache = new WeakMap<object, unknown>();
+  const sanitizeAll = (entries: unknown[]): unknown[] => {
+    if (!Array.isArray(entries)) return entries;
+    return entries.map((entry) => {
+      if (typeof entry !== "object" || entry === null) return entry;
+      const hit = cache.get(entry);
+      if (hit !== undefined) return hit;
+      const safe = sanitizeEntry(entry);
+      cache.set(entry, safe);
+      return safe;
+    });
+  };
+
+  const origGetEntries = p.getEntries;
+  p.getEntries = function (this: EntryReaderLike) {
+    return sanitizeAll(origGetEntries.call(this));
+  };
+
+  const origGetBranch = p.getBranch;
+  if (typeof origGetBranch === "function") {
+    p.getBranch = function (this: EntryReaderLike) {
+      return sanitizeAll(origGetBranch.call(this));
+    };
+  }
+}
+
 export function installSessionResilience(opts?: { onNotice?: NoticeSink }): void {
   if (opts?.onNotice) {
     defaultNotifier.setNoticeSink(opts.onNotice);
   }
   patchSessionManagerPrototype(SessionManager.prototype, defaultNotifier);
+  patchSessionManagerUsageGuard(SessionManager.prototype);
   patchExtensionRunnerPrototype(ExtensionRunner.prototype, defaultNotifier);
 }
